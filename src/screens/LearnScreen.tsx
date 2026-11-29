@@ -36,6 +36,10 @@ const CATEGORY_STYLES: Record<string, { gradient: string; shadow: string }> = {
   'insects': { gradient: 'from-lime-500 to-green-600', shadow: '#3F6212' },
   'food': { gradient: 'from-red-500 to-orange-500', shadow: '#B91C1C' },
   'winter': { gradient: 'from-sky-400 to-indigo-500', shadow: '#3730A3' },
+  // ---- new in 1.5 ----
+  'space': { gradient: 'from-indigo-500 to-purple-600', shadow: '#4338CA' },
+  'habitats': { gradient: 'from-green-500 to-emerald-600', shadow: '#15803D' },
+  'home': { gradient: 'from-amber-500 to-orange-500', shadow: '#B45309' },
 };
 
 /* ---- which NEW categories this child has already opened (per device) ---- */
@@ -113,7 +117,7 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
               initial={{ y: -20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
             >
-              <h2 
+              <h2
                 className="text-xl md:text-2xl font-bold text-gray-800"
                 style={{ fontFamily: "'Bubblegum One', cursive" }}
               >
@@ -138,13 +142,13 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                 🎉 {unseenNew.length} new {unseenNew.length === 1 ? 'topic' : 'topics'} to learn! 🎉
               </motion.div>
             )}
-            
+
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-4 max-w-4xl mx-auto">
               {learnCategories.map((cat, i) => {
                 const isCompleted = progress.completedLessons.includes(cat.id);
                 const showNew = !!cat.isNew && !seen.includes(cat.id);
                 const catStyle = CATEGORY_STYLES[cat.id] || { gradient: 'from-gray-400 to-gray-500', shadow: '#374151' };
-                
+
                 return (
                   <motion.button
                     key={cat.id}
@@ -169,8 +173,8 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                     animate={{ y: 0, opacity: 1 }}
                     transition={{ delay: Math.min(i, 12) * 0.05, type: 'spring' }}
                     whileHover={{ scale: 1.05, y: -3 }}
-                    whileTap={{ 
-                      scale: 0.95, 
+                    whileTap={{
+                      scale: 0.95,
                       y: 4,
                       boxShadow: `0 4px 0 ${catStyle.shadow}, 0 6px 15px rgba(0,0,0,0.2)`
                     }}
@@ -220,21 +224,21 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
 
                     <motion.div
                       className="text-5xl md:text-6xl mb-2 text-center"
-                      animate={{ 
+                      animate={{
                         y: [0, -5, 0],
                         rotate: [0, -3, 3, 0]
                       }}
-                      transition={{ 
-                        duration: 2 + i * 0.3, 
-                        repeat: Infinity 
+                      transition={{
+                        duration: 2 + i * 0.3,
+                        repeat: Infinity
                       }}
                     >
                       {cat.emoji}
                     </motion.div>
 
-                    <h4 
+                    <h4
                       className="text-lg md:text-xl font-bold mb-1 text-center"
-                      style={{ 
+                      style={{
                         fontFamily: "'Bubblegum One', cursive",
                         textShadow: '2px 2px 0 rgba(0,0,0,0.15)'
                       }}
@@ -314,7 +318,7 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                 >
                     <motion.div
                     className="mb-4 cursor-pointer flex items-center justify-center text-purple-600"
-                    animate={{ 
+                    animate={{
                       scale: [1, 1.05, 1],
                       rotate: [0, -3, 3, 0]
                     }}
@@ -336,7 +340,7 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                   >
                     <h2
                       className="text-3xl md:text-5xl font-bold text-white"
-                      style={{ 
+                      style={{
                         fontFamily: "'Bubblegum One', cursive",
                         textShadow: '3px 3px 0 rgba(0,0,0,0.2)'
                       }}
@@ -345,7 +349,7 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                     </h2>
                   </motion.div>
 
-                  
+
                   <AnimatePresence>
                     {showFunFact && currentItem.funFact && (
                       <motion.div
@@ -358,14 +362,14 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                         exit={{ height: 0, opacity: 0, scale: 0.8 }}
                       >
                         <div className="flex items-start gap-2">
-                          <motion.span 
+                          <motion.span
                             className="text-2xl"
                             animate={{ rotate: [0, 15, -15, 0] }}
                             transition={{ duration: 2, repeat: Infinity }}
                           >
                             💡
                           </motion.span>
-                          <p 
+                          <p
                             className="text-yellow-800 text-sm md:text-base font-bold text-left flex-1"
                             style={{ fontFamily: "'Bubblegum One', cursive" }}
                           >
@@ -376,7 +380,7 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                     )}
                   </AnimatePresence>
 
-                  <motion.p 
+                  <motion.p
                     className="text-gray-500 text-sm mt-4 font-semibold flex items-center justify-center gap-2"
                     animate={{ opacity: [0.5, 1, 0.5] }}
                     transition={{ duration: 2, repeat: Infinity }}
@@ -400,13 +404,13 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                 style={{
                   minWidth: '60px',
                   minHeight: '60px',
-                  boxShadow: currentIndex > 0 
-                    ? '0 6px 0 #374151, 0 8px 15px rgba(0,0,0,0.15)' 
+                  boxShadow: currentIndex > 0
+                    ? '0 6px 0 #374151, 0 8px 15px rgba(0,0,0,0.15)'
                     : 'none',
                 }}
                 whileHover={currentIndex > 0 ? { scale: 1.1 } : {}}
-                whileTap={currentIndex > 0 ? { 
-                  scale: 0.9, 
+                whileTap={currentIndex > 0 ? {
+                  scale: 0.9,
                   y: 4,
                   boxShadow: '0 2px 0 #374151, 0 4px 10px rgba(0,0,0,0.15)'
                 } : {}}
@@ -431,8 +435,8 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                   textShadow: '2px 2px 0 rgba(0,0,0,0.2)'
                 }}
                 whileHover={{ scale: 1.05, y: -3 }}
-                whileTap={{ 
-                  scale: 0.95, 
+                whileTap={{
+                  scale: 0.95,
                   y: 4,
                   boxShadow: category && currentIndex === category.items.length - 1
                     ? '0 2px 0 #047857, 0 4px 10px rgba(0,0,0,0.2)'
@@ -456,8 +460,8 @@ const LearnScreen: React.FC<LearnScreenProps> = ({ progress, onBack, onCompleteL
                     boxShadow: '0 6px 0 #7B2CBF, 0 8px 15px rgba(0,0,0,0.15)',
                   }}
                   whileHover={{ scale: 1.1 }}
-                  whileTap={{ 
-                    scale: 0.9, 
+                  whileTap={{
+                    scale: 0.9,
                     y: 4,
                     boxShadow: '0 2px 0 #7B2CBF, 0 4px 10px rgba(0,0,0,0.15)'
                   }}
