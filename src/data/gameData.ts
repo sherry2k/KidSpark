@@ -3,6 +3,7 @@
 // ============================================================
 
 import { winterQuizQuestions } from './winterQuiz';
+import { extraQuizQuestions } from './quizExtras';
 
 export interface LearnItem {
   id: string;
@@ -387,6 +388,7 @@ export const quizQuestions: QuizQuestion[] = [
 // Winter questions are added only while the winter theme is on
 // (winterQuizQuestions is an empty list the rest of the year).
 quizQuestions.push(...winterQuizQuestions);
+quizQuestions.push(...extraQuizQuestions);
 
 
 // MEMORY GAME SETS
