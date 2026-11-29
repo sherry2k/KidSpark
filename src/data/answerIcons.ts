@@ -304,6 +304,53 @@ add('snowy mountain|mountain', { icon: '🏔️' });
 add('snow cloud', { icon: '🌨️' });
 add('fire|campfire', { icon: '🔥' });
 
+/* ================================================================== */
+/* ADDED IN 1.5 — space, where animals live, around the home quiz.    */
+/* ================================================================== */
+add('sun', { icon: '☀️' });
+add('earth', { icon: '🌍' });
+add('star|stars', { icon: '⭐' });
+add('rocket', { icon: '🚀' });
+add('comet', { icon: '☄️' });
+add('telescope', { icon: '🔭' });
+add('satellite', { icon: '🛰️' });
+add('alien', { icon: '👽' });
+add('galaxy', { icon: '🌌' });
+add('flying saucer|ufo', { icon: '🛸' });
+add('shooting star', { icon: '🌠' });
+add('ocean|sea', { icon: '🌊' });
+add('desert', { icon: '🏜️' });
+add('farm', { icon: '🚜' });
+add('pond', { icon: '🐸' });
+add('beach', { icon: '🏖️' });
+add('beehive|hive', { icon: '🐝' });
+add('nest', { icon: '🐦' });
+add('cave', { icon: '🦇' });
+add('rainforest|jungle', { icon: '🌴' });
+add('forest', { icon: '🌲' });
+add('savanna', { icon: '🦒' });
+add('camel', { icon: '🐪' });
+add('whale', { icon: '🐳' });
+add('goat', { icon: '🐐' });
+add('crab', { icon: '🦀' });
+add('shark', { icon: '🦈' });
+add('frog', { icon: '🐸' });
+add('bat', { icon: '🦇' });
+add('bed', { icon: '🛏️' });
+add('sofa|couch', { icon: '🛋️' });
+add('door', { icon: '🚪' });
+add('light bulb|lamp', { icon: '💡' });
+add('clock', { icon: '⏰' });
+add('tv|television', { icon: '📺' });
+add('bathtub|bath', { icon: '🛁' });
+add('shower', { icon: '🚿' });
+add('soap', { icon: '🧼' });
+add('broom', { icon: '🧹' });
+add('key', { icon: '🔑' });
+add('spoon', { icon: '🥄' });
+add('plate', { icon: '🍽️' });
+add('phone', { icon: '📱' });
+
 const NUMBER_WORDS: Record<string, string> = {
   zero: '0', one: '1', two: '2', three: '3', four: '4', five: '5',
   six: '6', seven: '7', eight: '8', nine: '9', ten: '10',
@@ -371,6 +418,10 @@ export const CATEGORY_LABEL: Record<string, { label: string; icon: string }> = {
   time: { label: 'Days & seasons', icon: '📅' },
   // added in 1.4
   winter: { label: 'Winter', icon: '⛄' },
+  // added in 1.5
+  space: { label: 'Space', icon: '🚀' },
+  habitats: { label: 'Where animals live', icon: '🌴' },
+  home: { label: 'Around the home', icon: '🏠' },
 };
 
 export const categoryOf = (c?: string) =>

@@ -2,6 +2,7 @@
 // NEW LEARN CATEGORIES (batch 1)
 // Days, Months, Seasons, Opposites, Feelings, Weather, Clothes,
 // Sea Animals, Insects, Food & Drinks
+// + Space, Where Animals Live, Around the Home (batch 2)
 // + Winter (shown only while the winter theme is on)
 // ============================================================
 //
@@ -178,6 +179,56 @@ export const foodData: LearnItem[] = make('food', [
   ['Tea', '🍵', 'Tea is a warm drink.'],
 ]);
 
+// ---------- Space ----------
+export const spaceData: LearnItem[] = make('space', [
+  ['Sun', '☀️', 'The Sun is a giant star. It gives us light and warmth!'],
+  ['Moon', '🌙', 'The Moon goes around the Earth. It shines at night.'],
+  ['Stars', '⭐', 'Stars are far away suns. They twinkle at night.'],
+  ['Earth', '🌍', 'Earth is our home planet. It is the only planet we know with people!'],
+  ['Rocket', '🚀', 'A rocket blasts off to take astronauts to space.'],
+  ['Shooting Star', '🌠', 'A shooting star is a tiny rock burning up in the sky. Make a wish!'],
+  ['Comet', '☄️', 'A comet is a ball of ice with a long, glowing tail.'],
+  ['Telescope', '🔭', 'A telescope helps us see things far away in the sky.'],
+  ['Satellite', '🛰️', 'A satellite goes around the Earth and helps phones and maps work.'],
+  ['Galaxy', '🌌', 'A galaxy is a huge group of stars. We live in the Milky Way!'],
+  ['Alien', '👽', 'Aliens are make-believe space friends in stories.'],
+  ['Flying Saucer', '🛸', 'A flying saucer is a make-believe spaceship from stories.'],
+]);
+
+// ---------- Where animals live (habitats) ----------
+export const habitatsData: LearnItem[] = make('habitats', [
+  ['Ocean', '🌊', 'Fish, whales and dolphins live in the ocean.'],
+  ['Desert', '🏜️', 'A desert is hot and dry. Camels live there!'],
+  ['Rainforest', '🌴', 'Parrots, monkeys and frogs live in the warm, wet rainforest.'],
+  ['Forest', '🌲', 'Deer, owls and squirrels live in the forest.'],
+  ['Mountain', '🏔️', 'Mountain goats climb high up the rocky mountains.'],
+  ['Farm', '🚜', 'Cows, sheep and hens live on a farm.'],
+  ['Pond', '🐸', 'Frogs and ducks live in and near a pond.'],
+  ['Savanna', '🦒', 'Lions, giraffes and zebras live on the grassy savanna.'],
+  ['Beach', '🏖️', 'Crabs and seagulls live at the beach.'],
+  ['Beehive', '🐝', 'Bees live together in a hive and make honey.'],
+  ['Nest', '🐦', 'Birds build a nest for their eggs.'],
+  ['Cave', '🦇', 'Bats sleep in dark caves.'],
+]);
+
+// ---------- Around the home ----------
+export const homeData: LearnItem[] = make('home', [
+  ['Bed', '🛏️', 'We sleep in a bed at night.'],
+  ['Sofa', '🛋️', 'We sit on a sofa to relax and watch TV.'],
+  ['Door', '🚪', 'We open a door to go in and out of a room.'],
+  ['Light Bulb', '💡', 'A light bulb lights up our home when it is dark.'],
+  ['Clock', '⏰', 'A clock tells us what time it is.'],
+  ['TV', '📺', 'We watch shows on the TV.'],
+  ['Bathtub', '🛁', 'We have a bath to get clean.'],
+  ['Shower', '🚿', 'Water falls from a shower to wash us.'],
+  ['Soap', '🧼', 'Soap and water wash the germs away!'],
+  ['Broom', '🧹', 'We sweep the floor with a broom.'],
+  ['Key', '🔑', 'A key opens and locks the door.'],
+  ['Spoon', '🥄', 'We eat soup and cereal with a spoon.'],
+  ['Plate', '🍽️', 'We put our food on a plate.'],
+  ['Phone', '📱', 'We use a phone to call family and friends.'],
+]);
+
 // ---------- Winter (only shown while the winter theme is on: 15 Nov - 15 Feb, or ?winter=1) ----------
 export const winterData: LearnItem[] = make('winter', [
   ['Snowflake', '❄️', 'Every snowflake has six sides!'],
@@ -209,5 +260,8 @@ export const extraLearnCategories: LearnCategory[] = [
   { id: 'clothes', name: 'Clothes', emoji: '👕', color: '#a855f7', gradient: 'from-purple-400 to-fuchsia-500', items: clothesData },
   { id: 'sea', name: 'Sea Animals', emoji: '🐠', color: '#0891b2', gradient: 'from-cyan-400 to-blue-500', items: seaAnimalsData },
   { id: 'insects', name: 'Insects', emoji: '🐞', color: '#65a30d', gradient: 'from-lime-400 to-green-500', items: insectsData },
+  { id: 'space', name: 'Space', emoji: '🚀', color: '#4f46e5', gradient: 'from-indigo-500 to-purple-600', items: spaceData },
+  { id: 'habitats', name: 'Where Animals Live', emoji: '🌴', color: '#16a34a', gradient: 'from-green-400 to-emerald-600', items: habitatsData },
+  { id: 'home', name: 'Around the Home', emoji: '🏠', color: '#d97706', gradient: 'from-amber-400 to-orange-500', items: homeData },
   { id: 'food', name: 'Food & Drinks', emoji: '🍔', color: '#ef4444', gradient: 'from-red-400 to-orange-500', items: foodData },
 ];

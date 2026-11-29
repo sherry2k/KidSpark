@@ -1,94 +1,54 @@
 // ============================================================
-// NEW QUIZ QUESTIONS (batch 1) — match the new Learn categories
+// QUIZ QUESTIONS — batch 3: Space, Where animals live, Around the home
+// Same shape as every other quiz question. Every picture is an emoji from
+// Unicode 11 or older, and every answer word has a picture in answerIcons.ts
+// so pre-readers can answer from the pictures.
 // ============================================================
-//
-// Same shape as quizQuestions in gameData.ts. The right answer is placed in a
-// different slot for each question (it rotates 0,1,2,3), so it is not always
-// in the same place.
-//
-// Every picture is an emoji from Unicode 11 or older.
 
 import type { QuizQuestion } from './gameData';
 
-const q = (
-  category: string,
-  question: string,
-  emoji: string,
-  right: string,
-  wrong: [string, string, string],
-  slot: number,
-): QuizQuestion => {
-  const options = [...wrong];
-  options.splice(slot % 4, 0, right);
-  return { question, emoji, options, correct: slot % 4, category };
-};
-
-// slot counter so the right answer rotates through all four places
-let n = 0;
-const s = () => n++ * 3 + 1;
-
 export const extraQuizQuestions: QuizQuestion[] = [
-  // ---- sea animals ----
-  q('sea', 'Which sea animal has 8 arms?', '🐙', 'Octopus', ['Crab', 'Shark', 'Whale'], s()),
-  q('sea', 'Which animal walks sideways?', '🦀', 'Crab', ['Fish', 'Turtle', 'Dolphin'], s()),
-  q('sea', 'Which sea animal is the biggest?', '🐳', 'Whale', ['Fish', 'Crab', 'Shrimp'], s()),
-  q('sea', 'Which sea animal loves to jump and is very clever?', '🐬', 'Dolphin', ['Shark', 'Octopus', 'Lobster'], s()),
-  q('sea', 'Which sea animal has lots of teeth?', '🦈', 'Shark', ['Dolphin', 'Turtle', 'Squid'], s()),
-  q('sea', 'Which animal puffs up like a ball?', '🐡', 'Pufferfish', ['Whale', 'Crab', 'Octopus'], s()),
+  // ---------- space ----------
+  { question: 'What shines in the sky during the day?', emoji: '☀️', options: ['Sun', 'Moon', 'Comet', 'Rocket'], correct: 0, category: 'space' },
+  { question: 'What do we see shining in the sky at night?', emoji: '🌙', options: ['Sun', 'Moon', 'Rainbow', 'Cloud'], correct: 1, category: 'space' },
+  { question: 'What is this?', emoji: '🚀', options: ['Plane', 'Bus', 'Rocket', 'Boat'], correct: 2, category: 'space' },
+  { question: 'Which one do astronomers use to look at stars?', emoji: '🔭', options: ['Spoon', 'Broom', 'Clock', 'Telescope'], correct: 3, category: 'space' },
+  { question: 'What is the name of our home planet?', emoji: '🌍', options: ['Earth', 'Sun', 'Moon', 'Star'], correct: 0, category: 'space' },
+  { question: 'What twinkles in the night sky?', emoji: '🌌', options: ['Cars', 'Stars', 'Shoes', 'Cakes'], correct: 1, category: 'space' },
+  { question: 'What has a long glowing tail and flies through space?', emoji: '☄️', options: ['Rocket', 'Satellite', 'Comet', 'Sun'], correct: 2, category: 'space' },
+  { question: 'What goes around the Earth and helps phones and maps work?', emoji: '🛰️', options: ['Bus', 'Plane', 'Boat', 'Satellite'], correct: 3, category: 'space' },
+  { question: 'Which one is a star that gives us light and warmth?', emoji: '⭐', options: ['Sun', 'Moon', 'Earth', 'Rocket'], correct: 0, category: 'space' },
+  { question: 'How many Moons does the Earth have?', emoji: '🌙', options: ['2', '1', '5', '10'], correct: 1, category: 'space' },
+  { question: 'Which one is make-believe, from space stories?', emoji: '👽', options: ['Dog', 'Fish', 'Alien', 'Duck'], correct: 2, category: 'space' },
 
-  // ---- insects ----
-  q('insects', 'Which insect makes honey?', '🐝', 'Bee', ['Ant', 'Ladybug', 'Mosquito'], s()),
-  q('insects', 'Which insect is red with black spots?', '🐞', 'Ladybug', ['Bee', 'Ant', 'Cricket'], s()),
-  q('insects', 'A caterpillar grows into a...', '🐛', 'Butterfly', ['Bee', 'Ant', 'Snail'], s()),
-  q('insects', 'Which one has 8 legs and spins a web?', '🕷️', 'Spider', ['Ant', 'Bee', 'Butterfly'], s()),
-  q('insects', 'Which one carries its house on its back?', '🐌', 'Snail', ['Ant', 'Cricket', 'Bee'], s()),
-  q('insects', 'Which tiny insect is small but very strong?', '🐜', 'Ant', ['Butterfly', 'Snail', 'Spider'], s()),
+  // ---------- where animals live ----------
+  { question: 'Where do fish live?', emoji: '🐟', options: ['Desert', 'Mountain', 'Cave', 'Ocean'], correct: 3, category: 'habitats' },
+  { question: 'Where do camels live?', emoji: '🐪', options: ['Desert', 'Ocean', 'Pond', 'Beach'], correct: 0, category: 'habitats' },
+  { question: 'Where do cows and sheep live?', emoji: '🐄', options: ['Ocean', 'Farm', 'Desert', 'Cave'], correct: 1, category: 'habitats' },
+  { question: 'Where do bees live?', emoji: '🐝', options: ['Nest', 'Cave', 'Beehive', 'Pond'], correct: 2, category: 'habitats' },
+  { question: 'Where do birds lay their eggs?', emoji: '🐦', options: ['Cave', 'Ocean', 'Desert', 'Nest'], correct: 3, category: 'habitats' },
+  { question: 'Where do bats sleep?', emoji: '🦇', options: ['Cave', 'Farm', 'Beach', 'Pond'], correct: 0, category: 'habitats' },
+  { question: 'Which animal lives in the ocean?', emoji: '🌊', options: ['Lion', 'Whale', 'Cow', 'Camel'], correct: 1, category: 'habitats' },
+  { question: 'Which animal lives on a farm?', emoji: '🚜', options: ['Shark', 'Penguin', 'Cow', 'Monkey'], correct: 2, category: 'habitats' },
+  { question: 'Which animal lives in a pond?', emoji: '🐸', options: ['Lion', 'Camel', 'Elephant', 'Frog'], correct: 3, category: 'habitats' },
+  { question: 'Which animal lives in the hot, dry desert?', emoji: '🏜️', options: ['Camel', 'Whale', 'Penguin', 'Duck'], correct: 0, category: 'habitats' },
+  { question: 'Which animal lives in the rainforest?', emoji: '🌴', options: ['Cow', 'Monkey', 'Camel', 'Shark'], correct: 1, category: 'habitats' },
+  { question: 'Which animal lives on the grassy savanna?', emoji: '🦒', options: ['Whale', 'Penguin', 'Giraffe', 'Frog'], correct: 2, category: 'habitats' },
+  { question: 'Which animal climbs high up the rocky mountains?', emoji: '🏔️', options: ['Fish', 'Frog', 'Crab', 'Goat'], correct: 3, category: 'habitats' },
+  { question: 'Which animal walks on the beach?', emoji: '🏖️', options: ['Crab', 'Cow', 'Lion', 'Bat'], correct: 0, category: 'habitats' },
 
-  // ---- weather and clothes ----
-  q('weather', 'What do you use when it rains?', '☂️', 'Umbrella', ['Sunglasses', 'Scarf', 'Gloves'], s()),
-  q('weather', 'What do you wear on your hands when it is cold?', '🧤', 'Gloves', ['Socks', 'Hat', 'Shoes'], s()),
-  q('weather', 'What do you wear to protect your eyes from the sun?', '🕶️', 'Sunglasses', ['Gloves', 'Scarf', 'Boots'], s()),
-  q('weather', 'What do we sometimes see after the rain?', '🌈', 'Rainbow', ['Snow', 'Fog', 'Thunder'], s()),
-  q('weather', 'Which weather has thunder and lightning?', '⛈️', 'Stormy', ['Sunny', 'Snowy', 'Foggy'], s()),
-  q('weather', 'Which weather is cold with white snow?', '❄️', 'Snowy', ['Sunny', 'Windy', 'Rainy'], s()),
-  q('weather', 'What do you wear on your feet in the rain?', '👢', 'Boots', ['Hat', 'Scarf', 'Sunglasses'], s()),
-  q('weather', 'What do you wear to keep your neck warm?', '🧣', 'Scarf', ['Socks', 'Shirt', 'Sunglasses'], s()),
-
-  // ---- feelings ----
-  q('feelings', 'How does this face feel?', '😢', 'Sad', ['Happy', 'Angry', 'Sleepy'], s()),
-  q('feelings', 'How does this face feel?', '😠', 'Angry', ['Happy', 'Sleepy', 'Surprised'], s()),
-  q('feelings', 'How does this face feel?', '😴', 'Sleepy', ['Angry', 'Excited', 'Scared'], s()),
-  q('feelings', 'How does this face feel?', '😨', 'Scared', ['Happy', 'Sleepy', 'Silly'], s()),
-  q('feelings', 'How does this face feel?', '😮', 'Surprised', ['Sad', 'Sleepy', 'Angry'], s()),
-  q('feelings', 'How does this face feel when they are not well?', '🤒', 'Sick', ['Happy', 'Excited', 'Silly'], s()),
-  q('feelings', 'How do you feel when you get a big hug?', '😍', 'Loved', ['Angry', 'Scared', 'Sleepy'], s()),
-
-  // ---- opposites ----
-  q('opposites', 'What is the opposite of hot?', '🔥', 'Cold', ['Big', 'Fast', 'Happy'], s()),
-  q('opposites', 'What is the opposite of big?', '🐘', 'Small', ['Tall', 'Hot', 'Old'], s()),
-  q('opposites', 'What is the opposite of up?', '⬆️', 'Down', ['Open', 'Fast', 'Day'], s()),
-  q('opposites', 'What is the opposite of day?', '☀️', 'Night', ['Cold', 'Slow', 'Old'], s()),
-  q('opposites', 'What is the opposite of fast?', '🐆', 'Slow', ['Small', 'Wet', 'Loud'], s()),
-  q('opposites', 'What is the opposite of happy?', '😀', 'Sad', ['Hot', 'Big', 'Dry'], s()),
-  q('opposites', 'What is the opposite of old?', '👴', 'Young', ['Cold', 'Loud', 'Slow'], s()),
-  q('opposites', 'What is the opposite of loud?', '📣', 'Quiet', ['Small', 'Wet', 'Fast'], s()),
-
-  // ---- days, months and seasons ----
-  q('time', 'Which day comes after Monday?', '📅', 'Tuesday', ['Sunday', 'Friday', 'Wednesday'], s()),
-  q('time', 'Which day comes before Sunday?', '📅', 'Saturday', ['Monday', 'Friday', 'Thursday'], s()),
-  q('time', 'How many months are in a year?', '🗓️', '12', ['10', '11', '13'], s()),
-  q('time', 'Which is the first month of the year?', '🗓️', 'January', ['March', 'December', 'June'], s()),
-  q('time', 'Which season is the coldest?', '❄️', 'Winter', ['Summer', 'Spring', 'Autumn'], s()),
-  q('time', 'Which season is the hottest?', '☀️', 'Summer', ['Winter', 'Spring', 'Autumn'], s()),
-  q('time', 'In which season do flowers bloom?', '🌸', 'Spring', ['Winter', 'Summer', 'Autumn'], s()),
-  q('time', 'In which season do the leaves fall down?', '🍁', 'Autumn', ['Spring', 'Summer', 'Winter'], s()),
-
-  // ---- food and drinks ----
-  q('food', 'Which food is made from milk?', '🧀', 'Cheese', ['Bread', 'Rice', 'Cookie'], s()),
-  q('food', 'Which drink comes from cows?', '🥛', 'Milk', ['Tea', 'Juice', 'Water'], s()),
-  q('food', 'Which food comes from hens?', '🥚', 'Egg', ['Rice', 'Bread', 'Cake'], s()),
-  q('food', 'What do we eat on a birthday?', '🍰', 'Cake', ['Rice', 'Noodles', 'Cheese'], s()),
-  q('food', 'Which sweet food is cold?', '🍦', 'Ice Cream', ['Pizza', 'Burger', 'Rice'], s()),
-  q('food', 'Who makes honey?', '🍯', 'Bee', ['Ant', 'Cow', 'Hen'], s()),
-  q('food', 'Which food is round and cut into slices?', '🍕', 'Pizza', ['Noodles', 'Rice', 'Egg'], s()),
+  // ---------- around the home ----------
+  { question: 'Where do we sleep at night?', emoji: '🌙', options: ['Sofa', 'Bed', 'Bath', 'Door'], correct: 1, category: 'home' },
+  { question: 'What do we use to open and lock a door?', emoji: '🚪', options: ['Spoon', 'Soap', 'Key', 'Plate'], correct: 2, category: 'home' },
+  { question: 'What do we use to eat soup?', emoji: '🍲', options: ['Broom', 'Key', 'Soap', 'Spoon'], correct: 3, category: 'home' },
+  { question: 'What do we use to sweep the floor?', emoji: '🏠', options: ['Broom', 'Spoon', 'Plate', 'Clock'], correct: 0, category: 'home' },
+  { question: 'What tells us the time?', emoji: '🕐', options: ['Soap', 'Clock', 'Door', 'Bed'], correct: 1, category: 'home' },
+  { question: 'What do we use to wash our hands and kill germs?', emoji: '🙌', options: ['Key', 'Plate', 'Soap', 'Broom'], correct: 2, category: 'home' },
+  { question: 'What lights up a dark room?', emoji: '🏠', options: ['Spoon', 'Plate', 'Soap', 'Light Bulb'], correct: 3, category: 'home' },
+  { question: 'Where do we have a bath?', emoji: '🛁', options: ['Bathtub', 'Sofa', 'Clock', 'Door'], correct: 0, category: 'home' },
+  { question: 'What do we put our food on?', emoji: '🍽️', options: ['Key', 'Plate', 'Broom', 'Bed'], correct: 1, category: 'home' },
+  { question: 'What do we use to call a friend?', emoji: '📱', options: ['Spoon', 'Broom', 'Phone', 'Soap'], correct: 2, category: 'home' },
+  { question: 'Where do we sit to watch TV?', emoji: '📺', options: ['Bathtub', 'Door', 'Shower', 'Sofa'], correct: 3, category: 'home' },
+  { question: 'What do we watch shows on?', emoji: '📺', options: ['TV', 'Broom', 'Spoon', 'Key'], correct: 0, category: 'home' },
+  { question: 'Water falls from this to wash us. What is it?', emoji: '🚿', options: ['Sofa', 'Shower', 'Clock', 'Door'], correct: 1, category: 'home' },
 ];
