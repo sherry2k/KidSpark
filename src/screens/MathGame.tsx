@@ -8,6 +8,7 @@ import SkipCounting from './SkipCounting';
 import NumberBonds from './NumberBonds';
 import ClockTime from './ClockTime';
 import NumberOrder from './NumberOrder';
+import CountCoins from './CountCoins';
 import ItemIcon from '../components/mechanics/ItemIcon';
 import { GameProgress, PlayerProfile } from '../store/gameStore';
 import { MATH_MODES, MathMode, ModeId, Band, Question, frameSize, maxFor } from '../data/mathModes';
@@ -57,7 +58,11 @@ const numStyle = (size: string): React.CSSProperties => ({
 /* The stand-alone games that sit after the four MATH_MODES cards      */
 /* ------------------------------------------------------------------ */
 
-type ExtraId = 'missing' | 'skip' | 'bonds' | 'clock' | 'order';
+type ExtraId = 'missing' | 'skip' | 'bonds' | 'clock' | 'order' | 'coins';
+
+/** Count the Coins shows the NEW ribbon until this date, then the ribbon quietly goes away. */
+const COINS_NEW_UNTIL = '2026-12-13';
+const COINS_FRESH = Date.now() < Date.parse(COINS_NEW_UNTIL);
 
 interface ExtraGame {
   id: ExtraId;
@@ -72,6 +77,7 @@ interface ExtraGame {
 }
 
 const EXTRA_GAMES: ExtraGame[] = [
+  { id: 'coins', icon: '💰', title: 'Count the Coins', sub: 'Add up the money!', diff: 2, grad: 'from-amber-400 to-orange-500', shadow: '#B45309', isNew: COINS_FRESH },
   { id: 'missing', icon: '🔢', title: 'Missing Numbers', sub: 'Find the missing number', diff: 2, grad: 'from-emerald-400 to-teal-500', shadow: '#0F766E' },
   { id: 'skip', icon: '🐸', title: 'Skip Counting', sub: 'Count by 2s, 5s, 10s', diff: 2, grad: 'from-lime-400 to-green-500', shadow: '#15803D' },
   { id: 'bonds', icon: '🤝', title: 'Number Bonds', sub: 'Pairs that make 10', diff: 2, grad: 'from-pink-400 to-rose-500', shadow: '#BE123C' },
@@ -367,6 +373,18 @@ const MathGame: React.FC<MathGameProps> = ({ profile, progress, onBack, onAnswer
   if (extraOpen === 'clock') {
     return (
       <ClockTime
+        defaultBand={band}
+        progress={progress}
+        onBack={closeExtra}
+        onAnswer={onAnswer}
+        onComplete={onComplete}
+      />
+    );
+  }
+
+  if (extraOpen === 'coins') {
+    return (
+      <CountCoins
         defaultBand={band}
         progress={progress}
         onBack={closeExtra}
