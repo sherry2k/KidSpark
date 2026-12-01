@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ItemIcon from '../components/mechanics/ItemIcon';
 import KeepsakeView from '../components/KeepsakeView';
-import SparkMascot from '../components/SparkMascot';
+import SparkMascot, { SparkMode } from '../components/SparkMascot';
 import SparkResult from '../components/SparkResult';
 import GatherStage from '../components/mechanics/GatherStage';
 import StirStage from '../components/mechanics/StirStage';
@@ -247,7 +247,7 @@ const SkillActivity: React.FC<Props> = ({
       <div className="flex-1 flex flex-col items-center justify-center px-5 pb-8 text-center" style={{ position: 'relative' }}>
         {/* Spark, top right, waving */}
         <div style={{ position: 'absolute', top: 4, right: 10, width: 84 }}>
-          <SparkMascot mode="hello" className="w-full" />
+          <SparkMascot mode="jump" className="w-full" />
         </div>
 
         <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP}>
@@ -411,7 +411,22 @@ const SkillActivity: React.FC<Props> = ({
   }
 
   /* ---------------------------------------------------------------- */
-  const sparkMode = sparkTalking ? 'talk' : needHelp ? 'wave' : 'hello';
+  // Spark does something different on each kind of step, so he is not always waving.
+  const POSE_FOR_STEP: Partial<Record<AnyStep['kind'], SparkMode>> = {
+    gather: 'point',
+    sort: 'think',
+    pour: 'point',
+    stir: 'dance',
+    time: 'think',
+    scrub: 'jump',
+    decorate: 'dance',
+    mix: 'spin',
+    dress: 'spin',
+    draw: 'dance',
+    animals: 'jump',
+    garden: 'point',
+  };
+  const sparkMode: SparkMode = sparkTalking ? 'talk' : needHelp ? 'wave' : (step && POSE_FOR_STEP[step.kind]) || 'hello';
 
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-8">
