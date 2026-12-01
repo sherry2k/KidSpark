@@ -77,7 +77,7 @@ const SparkBanner: React.FC<{ count: number }> = ({ count }) => {
         aria-label="Tap Spark to hear him"
         style={{ width: 92, flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
       >
-        <SparkMascot mode={talking ? 'talk' : 'hello'} className="w-full" />
+        <SparkMascot mode={talking ? 'talk' : 'peek'} className="w-full" />
       </button>
 
       <div
@@ -469,7 +469,7 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
             </motion.div>
 
             <div style={{ width: 120, marginTop: 14 }}>
-              <SparkMascot mode="cheer" className="w-full" />
+              <SparkMascot mode="dance" className="w-full" />
             </div>
 
             <motion.button
