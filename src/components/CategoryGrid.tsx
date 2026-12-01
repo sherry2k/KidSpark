@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ItemIcon from './mechanics/ItemIcon';
+import SparkMascot from './SparkMascot';
 import {
   getCategoryState,
   orderCategories,
@@ -8,21 +9,26 @@ import {
   nextUnlock,
   CATEGORY_SHORT_NAME,
 } from '../data/categoryTiers';
+import { isNewCategory } from '../data/skillCurriculum';
 import { getUnseenUnlocks, acknowledgeUnlock } from '../utils/skillProgress';
 import { buzz, speak, POP } from '../utils/kidJuice';
+import { playSparkVoice, subscribeSparkSpeaking } from '../utils/sparkVoice';
 import { playClick, playWrong, playComplete } from '../utils/sounds';
 
 /**
  * CategoryGrid — the Skills hub.
  *
- * Three groups, in this order:
- *   OPEN        four rebuilt categories, playable now
+ * Top: Spark's welcome banner (tap him to hear him).
+ * Then three groups, in this order:
+ *   OPEN        playable now
  *   GOALS       locked, with a stated condition and a progress bar
  *   COMING SOON honestly labelled, not pretending to be broken
  *
- * The rule this enforces: a locked card always answers three questions —
- * why is it locked, what opens it, and how close am I? Your Factory
- * Simulator currently answers none of them, which is why it reads as a bug.
+ * A locked card always answers three questions — why is it locked, what
+ * opens it, and how close am I?
+ *
+ * Spacing uses gap / flex / inline styles on purpose: the phone CSS reset
+ * zeroes Tailwind margin and padding utilities.
  */
 
 export interface CatLike {
@@ -43,6 +49,70 @@ interface Props<T extends CatLike> {
 }
 
 /* ------------------------------------------------------------------ */
+/* Spark's welcome banner                                              */
+/* ------------------------------------------------------------------ */
+
+const SparkBanner: React.FC<{ count: number }> = ({ count }) => {
+  const [talking, setTalking] = useState(false);
+  useEffect(() => subscribeSparkSpeaking(setTalking), []);
+
+  const line =
+    count === 0
+      ? "Hi! I'm Spark. Pick something and let's make it together!"
+      : count < 3
+      ? `You made ${count} thing${count === 1 ? '' : 's'}! Let's make another one!`
+      : `Wow, ${count} makes already! What shall we try next?`;
+
+  return (
+    <motion.div
+      initial={{ y: -14, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14 }}
+    >
+      <button
+        onClick={() => {
+          buzz('tick');
+          playSparkVoice('hello');
+        }}
+        aria-label="Tap Spark to hear him"
+        style={{ width: 92, flexShrink: 0, background: 'none', border: 'none', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+      >
+        <SparkMascot mode={talking ? 'talk' : 'hello'} className="w-full" />
+      </button>
+
+      <div
+        style={{
+          position: 'relative',
+          flex: 1,
+          background: '#fff',
+          border: '4px solid #FFD63A',
+          borderRadius: 22,
+          padding: '10px 14px',
+          boxShadow: '0 5px 0 rgba(0,0,0,.10)',
+        }}
+      >
+        {/* little tail pointing at Spark */}
+        <div
+          style={{
+            position: 'absolute',
+            left: -12,
+            top: '50%',
+            marginTop: -9,
+            width: 0,
+            height: 0,
+            borderTop: '9px solid transparent',
+            borderBottom: '9px solid transparent',
+            borderRight: '12px solid #FFD63A',
+          }}
+        />
+        <p style={{ fontFamily: "'Bubblegum One', cursive", color: '#4A1D7A', fontSize: 17, lineHeight: 1.2 }}>{line}</p>
+        <p style={{ fontSize: 11, color: '#9CA3AF', fontWeight: 700, marginTop: 3 }}>👆 tap me to say hi</p>
+      </div>
+    </motion.div>
+  );
+};
+
+/* ------------------------------------------------------------------ */
 /* One card                                                            */
 /* ------------------------------------------------------------------ */
 
@@ -58,6 +128,9 @@ interface CardProps {
 const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, onPlay, onBlocked }) => {
   const shadow = shadowFor(cat.id);
   const locked = !state.playable;
+  const fresh = isNewCategory(cat.id);
+  const total = cat.items.length;
+  const allDone = !locked && total > 0 && completedInCat >= total;
 
   const handle = () => {
     if (state.playable) {
@@ -76,12 +149,13 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
   return (
     <motion.button
       onClick={handle}
-      className={`relative overflow-hidden rounded-3xl p-4 md:p-5 text-white border-4 border-white bg-gradient-to-br ${cat.gradient}`}
+      className={`relative overflow-hidden rounded-3xl text-white border-4 border-white bg-gradient-to-br ${cat.gradient}`}
       style={{
+        padding: 14,
         boxShadow: locked
           ? `0 5px 0 ${shadow}80, 0 8px 18px rgba(0,0,0,.14)`
           : `0 8px 0 ${shadow}, 0 12px 25px rgba(0,0,0,.2)`,
-        minHeight: 186,
+        minHeight: 196,
         filter: locked ? 'grayscale(.72) brightness(.97)' : 'none',
       }}
       initial={{ y: 30, opacity: 0 }}
@@ -91,36 +165,63 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
       whileTap={{ scale: 0.95, y: 4 }}
       aria-label={locked ? `${cat.name}, locked. ${state.teaser}` : cat.name}
     >
-      {/* progress badge (open cards only) */}
-      {!locked && completedInCat > 0 && (
-        <div className="absolute top-2 right-2 bg-white text-green-600 text-xs font-bold px-3 py-1 rounded-full shadow border-2 border-green-400">
-          {completedInCat}/{cat.items.length}
+      {/* NEW ribbon */}
+      {fresh && (
+        <div
+          style={{
+            position: 'absolute',
+            top: 8,
+            left: 8,
+            zIndex: 3,
+            background: '#FFD63A',
+            color: '#7A3E00',
+            fontFamily: "'Bubblegum One', cursive",
+            fontSize: 12,
+            padding: '2px 10px',
+            borderRadius: 999,
+            border: '2px solid #fff',
+            boxShadow: '0 2px 0 rgba(0,0,0,.2)',
+            filter: 'none',
+          }}
+        >
+          NEW
         </div>
       )}
 
-      {/* sparkle (open cards only — a locked card shouldn't twinkle) */}
+      {/* progress badge (open cards only) */}
       {!locked && (
-        <motion.div
-          className="absolute top-2 left-2 text-yellow-200 text-lg opacity-70"
-          animate={{ scale: [1, 1.3, 1], opacity: [0.5, 1, 0.5], rotate: [0, 180, 360] }}
-          transition={{ duration: 2, repeat: Infinity, delay: index * 0.2 }}
+        <div
+          style={{
+            position: 'absolute',
+            top: 8,
+            right: 8,
+            background: '#fff',
+            color: allDone ? '#fff' : '#16A34A',
+            ...(allDone ? { background: '#22C55E' } : {}),
+            fontSize: 12,
+            fontWeight: 800,
+            padding: '2px 10px',
+            borderRadius: 999,
+            border: `2px solid ${allDone ? '#fff' : '#4ADE80'}`,
+            boxShadow: '0 2px 0 rgba(0,0,0,.15)',
+          }}
         >
-          ✨
-        </motion.div>
+          {allDone ? '✓ All done' : `${completedInCat}/${total}`}
+        </div>
       )}
 
       {/* the emoji */}
       <motion.div
-        className="mb-2 flex justify-center"
+        style={{ marginTop: 18, marginBottom: 8, display: 'flex', justifyContent: 'center' }}
         animate={locked ? {} : { y: [0, -5, 0], rotate: [0, -3, 3, 0] }}
         transition={{ duration: 2 + index * 0.3, repeat: Infinity }}
       >
-        <ItemIcon icon={cat.emoji} size={56} label={cat.name} />
+        <ItemIcon icon={cat.emoji} size={58} label={cat.name} />
       </motion.div>
 
       <h4
-        className="text-lg md:text-xl font-bold mb-1 text-center"
-        style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,.15)' }}
+        className="text-lg md:text-xl font-bold text-center"
+        style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,.15)', marginBottom: 4 }}
       >
         {cat.name}
       </h4>
@@ -129,13 +230,13 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
         {locked ? state.teaser : cat.description}
       </p>
 
-      {/* completed progress (open) */}
-      {!locked && completedInCat > 0 && (
-        <div className="mt-2 h-2 bg-white/30 rounded-full overflow-hidden">
+      {/* completed progress (open) — always shown so a new child sees an empty bar to fill */}
+      {!locked && total > 0 && (
+        <div style={{ marginTop: 10, height: 9, background: 'rgba(255,255,255,.3)', borderRadius: 999, overflow: 'hidden' }}>
           <motion.div
-            className="h-full bg-white rounded-full"
+            style={{ height: '100%', background: '#fff', borderRadius: 999 }}
             initial={{ width: 0 }}
-            animate={{ width: `${(completedInCat / cat.items.length) * 100}%` }}
+            animate={{ width: `${(completedInCat / total) * 100}%` }}
             transition={{ duration: 0.8, delay: 0.3 }}
           />
         </div>
@@ -143,9 +244,20 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
 
       {/* ---- LOCKED OVERLAY ---- */}
       {locked && (
-        <div className="absolute inset-0 flex flex-col items-center justify-end bg-black/25 backdrop-blur-[1px] p-3">
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'flex-end',
+            background: 'rgba(0,0,0,.25)',
+            padding: 12,
+          }}
+        >
           <motion.div
-            className="absolute top-3 right-3 text-2xl"
+            style={{ position: 'absolute', top: 12, right: 12, fontSize: 24 }}
             animate={state.tier === 'soon' ? { rotate: [0, -8, 8, 0] } : { y: [0, -3, 0] }}
             transition={{ duration: 2, repeat: Infinity }}
           >
@@ -153,30 +265,29 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
           </motion.div>
 
           {state.tier === 'unlockable' ? (
-            <div className="w-full">
+            <div style={{ width: '100%' }}>
               <p
-                className="text-white text-[11px] font-bold text-center mb-1 leading-tight"
-                style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '1px 1px 0 rgba(0,0,0,.4)' }}
+                className="text-white text-[11px] font-bold text-center leading-tight"
+                style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '1px 1px 0 rgba(0,0,0,.4)', marginBottom: 4 }}
               >
                 {state.remaining} more make{state.remaining === 1 ? '' : 's'} to open!
               </p>
-              <div className="h-3 bg-black/35 rounded-full overflow-hidden border border-white/40">
+              <div style={{ height: 12, background: 'rgba(0,0,0,.35)', borderRadius: 999, overflow: 'hidden', border: '1px solid rgba(255,255,255,.4)' }}>
                 <motion.div
-                  className="h-full rounded-full"
-                  style={{ background: 'linear-gradient(90deg,#FDE047,#F59E0B)' }}
+                  style={{ height: '100%', borderRadius: 999, background: 'linear-gradient(90deg,#FDE047,#F59E0B)' }}
                   initial={{ width: 0 }}
                   animate={{ width: `${state.progress * 100}%` }}
                   transition={{ duration: 0.9, delay: 0.2 }}
                 />
               </div>
-              <p className="text-white/85 text-[10px] text-center mt-1 font-bold tabular-nums">
+              <p className="text-white/85 text-[10px] text-center font-bold tabular-nums" style={{ marginTop: 4 }}>
                 {state.requires - state.remaining} / {state.requires}
               </p>
             </div>
           ) : (
             <span
-              className="bg-white/95 text-gray-700 text-[11px] font-bold px-3 py-1.5 rounded-full"
-              style={{ fontFamily: "'Bubblegum One', cursive" }}
+              className="bg-white/95 text-gray-700 text-[11px] font-bold rounded-full"
+              style={{ fontFamily: "'Bubblegum One', cursive", padding: '6px 12px' }}
             >
               Coming soon
             </span>
@@ -192,7 +303,7 @@ const CategoryCard: React.FC<CardProps> = ({ cat, index, completedInCat, state, 
 /* ------------------------------------------------------------------ */
 
 const SectionHead: React.FC<{ label: string; sub?: string }> = ({ label, sub }) => (
-  <div className="col-span-full flex items-baseline gap-2 mt-4 mb-1 px-1">
+  <div className="col-span-full" style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 14, marginBottom: 2, paddingLeft: 4 }}>
     <h3 className="text-base font-bold text-gray-700" style={{ fontFamily: "'Bubblegum One', cursive" }}>
       {label}
     </h3>
@@ -272,18 +383,20 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
 
   return (
     <div className="max-w-4xl mx-auto">
+      <SparkBanner count={count} />
+
       {/* next goal banner — one clear thing to aim at */}
       {goal && (
         <motion.div
-          className="mb-3 mx-1 rounded-2xl px-4 py-2.5 flex items-center gap-3 bg-white/95 border-4 border-white"
-          style={{ boxShadow: '0 5px 0 rgba(0,0,0,.10)' }}
+          className="rounded-2xl bg-white/95 border-4 border-white"
+          style={{ marginBottom: 12, padding: '10px 16px', display: 'flex', alignItems: 'center', gap: 12, boxShadow: '0 5px 0 rgba(0,0,0,.10)' }}
           initial={{ y: -10, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
         >
           <motion.span className="text-2xl" animate={{ y: [0, -4, 0] }} transition={{ duration: 1.8, repeat: Infinity }}>
             🔓
           </motion.span>
-          <div className="flex-1">
+          <div style={{ flex: 1 }}>
             <p className="text-sm font-bold text-gray-700 leading-tight" style={{ fontFamily: "'Bubblegum One', cursive" }}>
               {goal.remaining} more make{goal.remaining === 1 ? '' : 's'} opens the{' '}
               {CATEGORY_SHORT_NAME[goal.id] || goal.id}!
@@ -307,12 +420,12 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
       <AnimatePresence>
         {toast && (
           <motion.div
-            className="fixed left-1/2 -translate-x-1/2 bottom-24 z-50 px-5 py-3 rounded-2xl bg-gray-900/92 text-white font-bold text-sm text-center max-w-xs"
+            className="fixed left-1/2 -translate-x-1/2 bottom-24 z-50 rounded-2xl bg-gray-900/92 text-white font-bold text-sm text-center max-w-xs"
             initial={{ y: 20, opacity: 0, scale: 0.9 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 20, opacity: 0 }}
             transition={POP}
-            style={{ fontFamily: "'Bubblegum One', cursive" }}
+            style={{ fontFamily: "'Bubblegum One', cursive", padding: '12px 20px' }}
           >
             {toast}
           </motion.div>
@@ -323,15 +436,16 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
       <AnimatePresence>
         {celebrate && (
           <motion.div
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/55 px-8 text-center"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/55 text-center"
+            style={{ padding: 32 }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={closeCelebration}
           >
             <motion.div
-              className={`rounded-[2rem] p-8 border-4 border-white bg-gradient-to-br ${celebrate.gradient}`}
-              style={{ boxShadow: `0 10px 0 ${shadowFor(celebrate.id)}` }}
+              className={`rounded-[2rem] border-4 border-white bg-gradient-to-br ${celebrate.gradient}`}
+              style={{ padding: 32, boxShadow: `0 10px 0 ${shadowFor(celebrate.id)}` }}
               initial={{ scale: 0.4, rotate: -8 }}
               animate={{ scale: 1, rotate: 0 }}
               transition={POP}
@@ -344,8 +458,8 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
                 <ItemIcon icon={celebrate.emoji} size={96} label={celebrate.name} />
               </motion.div>
               <p
-                className="text-white text-2xl font-bold mt-3"
-                style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,.25)' }}
+                className="text-white text-2xl font-bold"
+                style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,.25)', marginTop: 12 }}
               >
                 Unlocked!
               </p>
@@ -353,6 +467,10 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
                 {celebrate.name}
               </p>
             </motion.div>
+
+            <div style={{ width: 120, marginTop: 14 }}>
+              <SparkMascot mode="cheer" className="w-full" />
+            </div>
 
             <motion.button
               onClick={(e) => {
@@ -362,8 +480,8 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
                 playClick();
                 onSelect(celebrate);
               }}
-              className="mt-6 rounded-2xl px-8 py-4 bg-white text-gray-800 font-bold border-4 border-white"
-              style={{ boxShadow: '0 6px 0 rgba(0,0,0,.3)', fontFamily: "'Bubblegum One', cursive", fontSize: '1.1rem' }}
+              className="rounded-2xl bg-white text-gray-800 font-bold border-4 border-white"
+              style={{ marginTop: 18, padding: '16px 32px', boxShadow: '0 6px 0 rgba(0,0,0,.3)', fontFamily: "'Bubblegum One', cursive", fontSize: '1.1rem' }}
               whileTap={{ scale: 0.95, y: 3 }}
               initial={{ y: 16, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -371,7 +489,7 @@ function CategoryGrid<T extends CatLike>({ categories, completedSkills, onSelect
             >
               Let&apos;s go! →
             </motion.button>
-            <p className="text-white/70 text-xs mt-3">tap anywhere to close</p>
+            <p className="text-white/70 text-xs" style={{ marginTop: 12 }}>tap anywhere to close</p>
           </motion.div>
         )}
       </AnimatePresence>
