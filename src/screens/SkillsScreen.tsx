@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { GameBackground } from '../components/Background';
 import Navigation from '../components/Navigation';
@@ -14,6 +14,10 @@ import ItemIcon from '../components/mechanics/ItemIcon';
 import SkillActivity from '../games/SkillActivity';
 import { getActivity, isRebuilt } from '../data/skillActivities';
 import { shadowFor } from '../data/categoryTiers';
+import { visibleItems, isNewSkill } from '../data/skillCurriculum';
+import { STEP_LABEL } from '../data/activityTypes';
+import SparkMascot from '../components/SparkMascot';
+import { playSparkVoice, subscribeSparkSpeaking } from '../utils/sparkVoice';
 import { getCompletedSkills, markSkillComplete, primeSeenUnlocksOnce } from '../utils/skillProgress';
 
 interface SkillsScreenProps {
@@ -23,6 +27,26 @@ interface SkillsScreenProps {
 }
 
 type View = 'career-select' | 'skill-list' | 'skill-detail' | 'my-stuff';
+
+// Stars earned per skill (best result), kept on this device.
+const STARS_KEY = 'kidspark.skillStars.v1';
+const loadSkillStars = (): Record<string, number> => {
+  try {
+    return JSON.parse(localStorage.getItem(STARS_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+const saveSkillStars = (skillId: string, stars: number): Record<string, number> => {
+  const all = loadSkillStars();
+  all[skillId] = Math.max(all[skillId] || 0, stars);
+  try {
+    localStorage.setItem(STARS_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
+  return all;
+};
 
 // Activity data for each skill - defines what items to collect/assemble
 const SKILL_ACTIVITIES: Record<string, {
@@ -914,6 +938,16 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
   const [selectedCategory, setSelectedCategory] = useState<SkillCategory | null>(null);
   const [selectedSkill, setSelectedSkill] = useState<SkillItem | null>(null);
   const [completedSkills, setCompletedSkills] = useState<string[]>(() => getCompletedSkills());
+  const [skillStars, setSkillStars] = useState<Record<string, number>>(() => loadSkillStars());
+  const [sparkTalking, setSparkTalking] = useState(false);
+
+  // Children see a small starter set per category (see data/skillCurriculum.ts).
+  const visibleCategories = useMemo<SkillCategory[]>(
+    () => careerCategories.map((c) => ({ ...c, items: visibleItems(c.id, c.items) })),
+    []
+  );
+
+  useEffect(() => subscribeSparkSpeaking(setSparkTalking), []);
   const [showCelebration, setShowCelebration] = useState(false);
   const [collectedItems, setCollectedItems] = useState<string[]>([]);
   const [wrongTaps, setWrongTaps] = useState<number[]>([]);
@@ -952,6 +986,7 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
   const handleActivityComplete = (earned: number) => {
     if (selectedSkill) {
       setCompletedSkills(markSkillComplete(selectedSkill.id));
+      setSkillStars(saveSkillStars(selectedSkill.id, earned));
     }
     onComplete(earned);
   };
@@ -969,6 +1004,7 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
 
       if (newCollected.length === activity.correctItems.length) {
         setCompletedSkills(markSkillComplete(selectedSkill.id));
+        setSkillStars(saveSkillStars(selectedSkill.id, 3));
         setTimeout(() => {
           playComplete();
           setShowCelebration(true);
@@ -1041,21 +1077,8 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
           <Navigation title="🌟 Skills" onBack={() => { playClick(); onBack(); }} stars={progress.stars} />
 
           <div className="flex-1 overflow-y-auto px-4 md:px-6 pb-8">
-            <motion.div
-              className="text-center mb-4"
-              initial={{ y: -20, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-            >
-              <h2
-                className="text-xl md:text-2xl font-bold text-gray-800"
-                style={{ fontFamily: "'Bubblegum One', cursive" }}
-              >
-                Pick your adventure! 🚀
-              </h2>
-            </motion.div>
-
             <CategoryGrid
-              categories={careerCategories}
+              categories={visibleCategories}
               completedSkills={completedSkills}
               onSelect={handleCategorySelect}
             />
@@ -1091,10 +1114,22 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
   }
 
   // =============================================
-  // SKILL LIST
+  // SKILL LIST — a path: do them in order, Spark cheers you on
   // =============================================
   if (view === 'skill-list' && selectedCategory) {
     const catShadow = shadowFor(selectedCategory.id);
+    const items = selectedCategory.items;
+    const doneCount = items.filter((s) => completedSkills.includes(s.id)).length;
+    const nextSkill = items.find((s) => !completedSkills.includes(s.id));
+    const allDone = items.length > 0 && doneCount === items.length;
+    const pct = items.length ? (doneCount / items.length) * 100 : 0;
+    const catRebuilt = items.some((s) => isRebuilt(selectedCategory.id, s.id));
+
+    const sparkLine = allDone
+      ? 'You did them all! Amazing!'
+      : doneCount === 0
+      ? "Start with the first one. I'll help!"
+      : `${items.length - doneCount} left. You can do it!`;
 
     return (
       <GameBackground variant="game">
@@ -1105,63 +1140,194 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
             stars={progress.stars}
           />
 
-          <div className="flex-1 overflow-y-auto px-4 md:px-6 pb-8">
+          <div className="flex-1 overflow-y-auto" style={{ padding: '4px 16px 32px' }}>
+            {/* header card: category, progress bar, Spark on the corner */}
             <motion.div
-              className={`bg-gradient-to-r ${selectedCategory.gradient} rounded-3xl p-5 mb-4 text-white shadow-xl border-4 border-white`}
-              style={{ boxShadow: `0 8px 0 ${catShadow}, 0 12px 25px rgba(0,0,0,0.2)` }}
+              className={`bg-gradient-to-r ${selectedCategory.gradient} text-white border-4 border-white`}
+              style={{
+                position: 'relative',
+                borderRadius: 28,
+                padding: '18px 16px',
+                marginTop: 34,
+                marginBottom: 16,
+                boxShadow: `0 8px 0 ${catShadow}, 0 12px 25px rgba(0,0,0,0.2)`,
+              }}
               initial={{ y: -20, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
             >
-              <motion.div
-                className="text-6xl md:text-7xl text-center mb-2"
-                animate={{ scale: [1, 1.1, 1], rotate: [0, -5, 5, 0] }}
-                transition={{ duration: 2, repeat: Infinity }}
+              <button
+                onClick={() => {
+                  playClick();
+                  playSparkVoice('hello');
+                }}
+                aria-label="Tap Spark"
+                style={{ position: 'absolute', top: -40, right: 10, width: 88, background: 'none', border: 'none', cursor: 'pointer' }}
               >
-                {selectedCategory.emoji}
-              </motion.div>
-              <h3
-                className="text-2xl md:text-3xl font-bold mt-2 text-center"
-                style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,0.2)' }}
-              >
-                {selectedCategory.name}
-              </h3>
-              <p className="text-white/90 text-sm md:text-base text-center mt-1">
-                {selectedCategory.description}
-              </p>
-              <div className="text-center mt-3">
-                <span className="bg-white/20 rounded-full px-4 py-1 text-sm font-bold">
-                  {completedSkills.filter((id) => selectedCategory.items.some((s) => s.id === id)).length} /{' '}
-                  {selectedCategory.items.length} completed
+                <SparkMascot mode={sparkTalking ? 'talk' : allDone ? 'cheer' : 'hello'} className="w-full" />
+              </button>
+
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingRight: 70 }}>
+                <motion.div
+                  style={{ fontSize: 54, lineHeight: 1 }}
+                  animate={{ scale: [1, 1.08, 1], rotate: [0, -5, 5, 0] }}
+                  transition={{ duration: 2.4, repeat: Infinity }}
+                >
+                  {selectedCategory.emoji}
+                </motion.div>
+                <div style={{ flex: 1 }}>
+                  <h3
+                    className="text-xl md:text-2xl font-bold"
+                    style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '2px 2px 0 rgba(0,0,0,0.2)', lineHeight: 1.1 }}
+                  >
+                    {selectedCategory.name}
+                  </h3>
+                  <p className="text-white/90 text-xs md:text-sm" style={{ marginTop: 2 }}>
+                    {sparkLine}
+                  </p>
+                </div>
+              </div>
+
+              <div style={{ marginTop: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div style={{ flex: 1, height: 14, background: 'rgba(255,255,255,.3)', borderRadius: 999, overflow: 'hidden' }}>
+                  <motion.div
+                    style={{ height: '100%', background: '#fff', borderRadius: 999 }}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{ duration: 0.8, delay: 0.2 }}
+                  />
+                </div>
+                <span className="text-sm font-bold tabular-nums" style={{ minWidth: 38, textAlign: 'right' }}>
+                  {doneCount}/{items.length}
                 </span>
               </div>
             </motion.div>
 
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 max-w-4xl mx-auto">
-              {selectedCategory.items.map((skill, i) => {
+            {/* the path */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                gap: 14,
+                maxWidth: 900,
+                margin: '0 auto',
+              }}
+            >
+              {items.map((skill, i) => {
                 const isCompleted = completedSkills.includes(skill.id);
+                const isNext = !allDone && nextSkill?.id === skill.id;
+                const earned = skillStars[skill.id] || (isCompleted ? 3 : 0);
+                const act = isRebuilt(selectedCategory.id, skill.id) ? getActivity(skill.id) : null;
+                const stepIcons = act
+                  ? Array.from(new Set(act.steps.map((s) => (STEP_LABEL[s.kind] || '').split(' ')[0]).filter(Boolean)))
+                  : [];
+                const fresh = isNewSkill(skill.id);
 
                 return (
                   <motion.button
                     key={skill.id}
                     onClick={() => handleSkillSelect(skill)}
-                    className={`bg-white/95 rounded-3xl p-4 text-center relative overflow-hidden shadow-lg border-4 ${
-                      isCompleted ? 'border-green-400 bg-green-50/50' : 'border-white'
-                    }`}
+                    className="bg-white/95 text-left border-4"
                     style={{
+                      position: 'relative',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 14,
+                      borderRadius: 26,
+                      padding: '14px 16px',
+                      borderColor: isCompleted ? '#4ADE80' : isNext ? '#FBBF24' : '#fff',
+                      background: isCompleted ? 'rgba(240,253,244,.97)' : isNext ? '#FFFBEB' : undefined,
                       boxShadow: isCompleted
                         ? '0 6px 0 #047857, 0 8px 20px rgba(0,0,0,0.1)'
+                        : isNext
+                        ? '0 6px 0 #D97706, 0 10px 24px rgba(245,158,11,.35)'
                         : `0 6px 0 ${catShadow}80, 0 8px 20px rgba(0,0,0,0.1)`,
-                      minHeight: '110px',
+                      minHeight: 96,
                     }}
                     initial={{ y: 20, opacity: 0 }}
-                    animate={{ y: 0, opacity: 1 }}
-                    transition={{ delay: i * 0.03 }}
-                    whileHover={{ scale: 1.05, y: -3 }}
-                    whileTap={{ scale: 0.95, y: 4 }}
+                    animate={{ y: 0, opacity: 1, scale: isNext ? [1, 1.025, 1] : 1 }}
+                    transition={isNext ? { delay: i * 0.05, scale: { duration: 1.8, repeat: Infinity } } : { delay: i * 0.05 }}
+                    whileTap={{ scale: 0.96, y: 4 }}
                   >
+                    {/* step number */}
+                    <div
+                      className={`bg-gradient-to-br ${selectedCategory.gradient} text-white font-bold`}
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 999,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 14,
+                        fontFamily: "'Bubblegum One', cursive",
+                        flexShrink: 0,
+                        border: '2px solid #fff',
+                        boxShadow: '0 2px 0 rgba(0,0,0,.15)',
+                      }}
+                    >
+                      {i + 1}
+                    </div>
+
+                    <div style={{ flexShrink: 0 }}>
+                      <ItemIcon icon={skill.emoji} size={52} label={skill.name} />
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <h4
+                        className="font-bold text-gray-800 text-base leading-tight"
+                        style={{ fontFamily: "'Bubblegum One', cursive" }}
+                      >
+                        {skill.name}
+                      </h4>
+                      <p className="text-gray-500 text-xs leading-tight" style={{ marginTop: 2 }}>
+                        {skill.description}
+                      </p>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+                        {isCompleted ? (
+                          <span style={{ fontSize: 15, letterSpacing: 1 }}>
+                            {[0, 1, 2].map((s) => (
+                              <span key={s} style={s < earned ? undefined : { opacity: 0.25, filter: 'grayscale(1)' }}>
+                                ⭐
+                              </span>
+                            ))}
+                          </span>
+                        ) : (
+                          stepIcons.length > 0 && (
+                            <span style={{ fontSize: 14, letterSpacing: 2, opacity: 0.85 }}>{stepIcons.join(' ')}</span>
+                          )
+                        )}
+                        {isNext && (
+                          <span
+                            style={{
+                              background: '#F59E0B',
+                              color: '#fff',
+                              fontSize: 11,
+                              fontFamily: "'Bubblegum One', cursive",
+                              padding: '2px 10px',
+                              borderRadius: 999,
+                            }}
+                          >
+                            {doneCount === 0 ? 'Start here ▶' : 'Next up ▶'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
                     {isCompleted && (
                       <motion.div
-                        className="absolute top-2 right-2 bg-green-500 text-white rounded-full w-8 h-8 flex items-center justify-center font-bold text-lg shadow-lg border-2 border-white"
+                        className="bg-green-500 text-white font-bold border-2 border-white"
+                        style={{
+                          width: 30,
+                          height: 30,
+                          borderRadius: 999,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          fontSize: 16,
+                          flexShrink: 0,
+                          boxShadow: '0 2px 6px rgba(0,0,0,.2)',
+                        }}
                         initial={{ scale: 0, rotate: -180 }}
                         animate={{ scale: 1, rotate: 0 }}
                       >
@@ -1169,20 +1335,35 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
                       </motion.div>
                     )}
 
-                    <span className="block mb-2 flex justify-center">
-                      <ItemIcon icon={skill.emoji} size={44} label={skill.name} />
-                    </span>
-
-                    <h4
-                      className="font-bold text-gray-800 text-sm md:text-base leading-tight"
-                      style={{ fontFamily: "'Bubblegum One', cursive" }}
-                    >
-                      {skill.name}
-                    </h4>
+                    {fresh && !isCompleted && (
+                      <div
+                        style={{
+                          position: 'absolute',
+                          top: -8,
+                          right: 12,
+                          background: '#FFD63A',
+                          color: '#7A3E00',
+                          fontFamily: "'Bubblegum One', cursive",
+                          fontSize: 11,
+                          padding: '2px 10px',
+                          borderRadius: 999,
+                          border: '2px solid #fff',
+                          boxShadow: '0 2px 0 rgba(0,0,0,.2)',
+                        }}
+                      >
+                        NEW
+                      </div>
+                    )}
                   </motion.button>
                 );
               })}
             </div>
+
+            {catRebuilt && (
+              <p className="text-center text-gray-400 text-xs font-semibold" style={{ marginTop: 18 }}>
+                ✨ More skills are coming soon!
+              </p>
+            )}
           </div>
         </div>
       </GameBackground>
