@@ -686,18 +686,23 @@ export const beautyFashionSkills: SkillItem[] = [
 
 // 🔨 BUILDER WORKSHOP
 export const builderWorkshopSkills: SkillItem[] = [
+  { id: 'toolmatch', name: 'Tool Matching', emoji: '🧰', description: 'Match tools to their jobs', funFact: 'A well-organized toolbox saves time!', steps: ['Look at the job', 'Find the right tool', 'Use it safely!'] },
   { id: 'hammer', name: 'Using Hammer', emoji: '🔨', description: 'Drive nails with a hammer', funFact: 'Hammers have been used for over 3 million years!', steps: ['Hold the nail steady', 'Tap gently first', 'Then hammer firmly!'] },
-  { id: 'screwdriver', name: 'Using Screwdriver', emoji: '🪛', description: 'Turn screws in and out', funFact: 'Screws are 4 times stronger than nails!', steps: ['Place screw in hole', 'Put screwdriver in slot', 'Turn to tighten!'] },
-  { id: 'wrench', name: 'Using Wrench', emoji: '🔧', description: 'Tighten and loosen bolts', funFact: 'Wrenches come in hundreds of sizes!', steps: ['Find the right size', 'Fit onto the bolt', 'Turn to tighten!'] },
   { id: 'measuring', name: 'Measuring', emoji: '📏', description: 'Measure things accurately', funFact: 'Measure twice cut once is the golden rule!', steps: ['Place ruler at start', 'Read the number', 'Write it down!'] },
+  { id: 'screwdriver', name: 'Using Screwdriver', emoji: '🪛', description: 'Turn screws in and out', funFact: 'Screws are 4 times stronger than nails!', steps: ['Place screw in hole', 'Put screwdriver in slot', 'Turn to tighten!'] },
+  { id: 'birdhouse', name: 'Build Birdhouse', emoji: '🏠', description: 'Build a home for birds', funFact: 'Over 50 bird species use birdhouses!', steps: ['Cut wood pieces', 'Nail walls together', 'Add roof and hole!'] },
+];
+
+// Builder skills waiting to be rebuilt. Add an entry to BUILDER_ACTIVITIES,
+// then move the line up into builderWorkshopSkills to release it.
+export const builderLaterSkills: SkillItem[] = [
+  { id: 'wrench', name: 'Using Wrench', emoji: '🔧', description: 'Tighten and loosen bolts', funFact: 'Wrenches come in hundreds of sizes!', steps: ['Find the right size', 'Fit onto the bolt', 'Turn to tighten!'] },
   { id: 'sawing', name: 'Safe Sawing', emoji: '🪚', description: 'Learn about cutting wood', funFact: 'Ancient Egyptians invented metal saws!', steps: ['Mark your cut line', 'Hold wood steady', 'Move saw back and forth!'] },
   { id: 'drilling', name: 'Drilling Holes', emoji: '🔩', description: 'Make holes with a drill', funFact: 'The first drills used a string and bow!', steps: ['Mark where to drill', 'Hold drill straight', 'Press gently!'] },
   { id: 'buildchair', name: 'Build a Chair', emoji: '🪑', description: 'Assemble a wooden chair', funFact: 'Chairs have been used for 5000 years!', steps: ['Gather all pieces', 'Connect the legs', 'Attach the seat!'] },
   { id: 'repairbike', name: 'Repair Bike', emoji: '🚲', description: 'Fix a bicycle', funFact: 'Bicycles have been around for 200 years!', steps: ['Find the problem', 'Get the right tool', 'Fix and test!'] },
-  { id: 'toolmatch', name: 'Tool Matching', emoji: '🧰', description: 'Match tools to their jobs', funFact: 'A well-organized toolbox saves time!', steps: ['Look at the job', 'Find the right tool', 'Use it safely!'] },
   { id: 'fixtoy', name: 'Fix the Toy', emoji: '🧸', description: 'Repair broken toys', funFact: 'Fixing things helps reduce waste!', steps: ['Find what is broken', 'Get the right parts', 'Put it back together!'] },
-  { id: 'birdhouse', name: 'Build Birdhouse', emoji: '🏠', description: 'Build a home for birds', funFact: 'Over 50 bird species use birdhouses!', steps: ['Cut wood pieces', 'Nail walls together', 'Add roof and hole!'] },
-  { id: 'painting', name: 'Painting Wood', emoji: '🖌️', description: 'Paint and protect wood', funFact: 'Paint protects wood from weather!', steps: ['Sand the wood', 'Apply primer', 'Paint your color!'] },
+  { id: 'paintwood', name: 'Painting Wood', emoji: '🖌️', description: 'Paint and protect wood', funFact: 'Paint protects wood from weather!', steps: ['Sand the wood', 'Apply primer', 'Paint your color!'] },
 ];
 
 // ⚙️ ENGINEERING LAB
