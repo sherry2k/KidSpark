@@ -1163,7 +1163,7 @@ const SkillsScreen: React.FC<SkillsScreenProps> = ({ progress, onBack, onComplet
                 aria-label="Tap Spark"
                 style={{ position: 'absolute', top: -40, right: 10, width: 88, background: 'none', border: 'none', cursor: 'pointer' }}
               >
-                <SparkMascot mode={sparkTalking ? 'talk' : allDone ? 'cheer' : 'hello'} className="w-full" />
+                <SparkMascot mode={sparkTalking ? 'talk' : allDone ? 'dance' : 'point'} className="w-full" />
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 14, paddingRight: 70 }}>
