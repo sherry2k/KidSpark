@@ -1,94 +1,185 @@
-import React, { useEffect, useState } from 'react';
-import SparkMascot from './SparkMascot';
-import {
-  isSparkVoiceEnabled,
-  playSparkVoice,
-  preloadSparkVoice,
-  subscribeSparkSpeaking,
-} from '../utils/sparkVoice';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import SparkMascot, { SparkMode } from './SparkMascot';
+import { playSparkVoice, subscribeSparkSpeaking } from '../utils/sparkVoice';
 
 /**
- * Spark on the Home screen. A child taps him and he says hello.
- * A little "Tap me!" bubble shows until the first tap (it comes back next time the app opens).
- * Set his size with className, for example "w-[68px]".
- * Spacing is written inline on purpose: the phone CSS reset removes margin/padding classes.
+ * The tappable Spark on the Home "Welcome back" banner.
+ *
+ *  - He never just waves: he runs through a playlist of moves (wave, dance,
+ *    think, hop, point, spin, peek, surprised) in a shuffled order, never the
+ *    same move twice in a row.
+ *  - Tap him: he says hello (Spark's voice clip) and talks. If the voice is
+ *    switched off he just does a happy hop.
+ *  - Leave the app alone for ~40 seconds: he falls asleep (zzz). Touch
+ *    anywhere and he wakes up surprised, then carries on.
+ *  - "Tap me!" bubble shows when the screen opens and when he wakes up.
+ *
+ * Spacing is inline on purpose (the phone CSS reset zeroes Tailwind
+ * margin/padding utilities). Same usage as before:
+ *   <SparkTapButton className="w-[68px] md:w-24" />
  */
-let hintDone = false; // for this app session
 
-const CSS = `
-@keyframes ks-tap-bob { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-4px)} }
-@media (prefers-reduced-motion: reduce){ .ks-tap-hint{animation:none!important} }
-`;
+/** The idle playlist, with how long each move plays (ms). */
+const MOVES: { mode: SparkMode; ms: number }[] = [
+  { mode: 'hello', ms: 5200 },
+  { mode: 'dance', ms: 4800 },
+  { mode: 'think', ms: 4200 },
+  { mode: 'jump', ms: 3800 },
+  { mode: 'point', ms: 3600 },
+  { mode: 'spin', ms: 3400 },
+  { mode: 'peek', ms: 3600 },
+  { mode: 'surprised', ms: 2800 },
+];
 
-const SparkTapButton: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const [speaking, setSpeaking] = useState(false);
-  const [showHint, setShowHint] = useState(() => !hintDone && isSparkVoiceEnabled());
+const SLEEP_AFTER_MS = 40000;
 
-  useEffect(() => subscribeSparkSpeaking(setSpeaking), []);
+const reducedMotion = () =>
+  typeof window !== 'undefined' && !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /* fetch the voice clips quietly a moment after Home opens */
-  useEffect(() => {
-    const t = setTimeout(preloadSparkVoice, 2000);
-    return () => clearTimeout(t);
-  }, []);
+interface Props {
+  className?: string;
+}
 
-  const onTap = () => {
-    if (!isSparkVoiceEnabled()) return;
-    hintDone = true;
-    setShowHint(false);
-    if (!speaking) playSparkVoice('hello');
+const SparkTapButton: React.FC<Props> = ({ className = 'w-24' }) => {
+  const [mode, setMode] = useState<SparkMode>('peek'); // he slides in when Home opens
+  const [talking, setTalking] = useState(false);
+  const [bubble, setBubble] = useState<string | null>('Tap me!');
+
+  const last = useRef<SparkMode>('peek');
+  const asleep = useRef(false);
+  const lastTouch = useRef(Date.now());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bubbleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bag = useRef<typeof MOVES>([]);
+
+  const clearTimer = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
   };
 
-  return (
-    <div style={{ position: 'relative' }}>
-      <style>{CSS}</style>
+  const showBubble = useCallback((text: string, ms = 5000) => {
+    setBubble(text);
+    if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
+    bubbleTimer.current = ms > 0 ? setTimeout(() => setBubble(null), ms) : null;
+  }, []);
 
-      {showHint && (
+  /** Next move from a shuffled bag, never the one just played. */
+  const nextMove = () => {
+    if (bag.current.length === 0) {
+      bag.current = [...MOVES].sort(() => Math.random() - 0.5);
+    }
+    let pick = bag.current.pop()!;
+    if (pick.mode === last.current && bag.current.length) {
+      const other = bag.current.pop()!;
+      bag.current.push(pick);
+      pick = other;
+    }
+    return pick;
+  };
+
+  const step = useCallback(() => {
+    clearTimer();
+    if (typeof document !== 'undefined' && document.hidden) {
+      timer.current = setTimeout(step, 2000);
+      return;
+    }
+    if (Date.now() - lastTouch.current > SLEEP_AFTER_MS) {
+      asleep.current = true;
+      last.current = 'sleepy';
+      setMode('sleepy');
+      showBubble('Zzz... tap me!', 0);
+      return; // stay asleep until a touch wakes him
+    }
+    const m = nextMove();
+    last.current = m.mode;
+    setMode(m.mode);
+    timer.current = setTimeout(step, m.ms);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showBubble]);
+
+  const wake = useCallback(() => {
+    lastTouch.current = Date.now();
+    if (asleep.current) {
+      asleep.current = false;
+      clearTimer();
+      last.current = 'surprised';
+      setMode('surprised');
+      showBubble('Tap me!', 4000);
+      timer.current = setTimeout(step, 2800);
+    }
+  }, [showBubble, step]);
+
+  useEffect(() => subscribeSparkSpeaking(setTalking), []);
+
+  useEffect(() => {
+    if (reducedMotion()) {
+      setMode('hello');
+      return;
+    }
+    showBubble('Tap me!', 6000);
+    timer.current = setTimeout(step, 3600); // let the peek-in finish first
+    const onTouch = () => wake();
+    window.addEventListener('pointerdown', onTouch, { passive: true });
+    window.addEventListener('keydown', onTouch);
+    return () => {
+      clearTimer();
+      if (bubbleTimer.current) clearTimeout(bubbleTimer.current);
+      window.removeEventListener('pointerdown', onTouch);
+      window.removeEventListener('keydown', onTouch);
+    };
+  }, [step, wake, showBubble]);
+
+  const onTap = () => {
+    lastTouch.current = Date.now();
+    const wasAsleep = asleep.current;
+    if (wasAsleep) asleep.current = false;
+    setBubble(null);
+    const spoke = playSparkVoice('hello');
+    if (!spoke) {
+      // voice is off: a happy hop instead
+      clearTimer();
+      last.current = 'jump';
+      setMode('jump');
+      timer.current = setTimeout(step, 2600);
+    } else {
+      // keep the playlist running after he has finished talking
+      clearTimer();
+      timer.current = setTimeout(step, 3600);
+    }
+  };
+
+  const shown: SparkMode = talking ? 'talk' : mode;
+
+  return (
+    <div style={{ position: 'relative', display: 'inline-block' }}>
+      {bubble && (
         <div
-          className="ks-tap-hint"
-          aria-hidden="true"
           style={{
             position: 'absolute',
-            right: 0,
-            bottom: '88%',
-            zIndex: 30,
-            pointerEvents: 'none',
-            whiteSpace: 'nowrap',
+            right: '100%',
+            top: 2,
+            marginRight: 4,
             background: '#fff',
-            color: '#7C3AED',
-            fontFamily: "'Fredoka', 'Arial Black', sans-serif",
-            fontWeight: 700,
+            border: '3px solid #FFD63A',
+            borderRadius: 14,
+            padding: '3px 10px',
+            fontFamily: "'Bubblegum One', cursive",
             fontSize: 13,
-            lineHeight: 1,
-            padding: '6px 11px',
-            borderRadius: 999,
-            boxShadow: '0 4px 10px rgba(0,0,0,0.25)',
-            animation: 'ks-tap-bob 1.1s ease-in-out infinite',
+            color: '#6A2CFF',
+            whiteSpace: 'nowrap',
+            boxShadow: '0 3px 0 rgba(0,0,0,.12)',
+            pointerEvents: 'none',
           }}
         >
-          Tap me! 👇
-          <span
-            style={{
-              position: 'absolute',
-              bottom: -4,
-              right: 24,
-              width: 10,
-              height: 10,
-              background: '#fff',
-              transform: 'rotate(45deg)',
-              borderRadius: 2,
-            }}
-          />
+          {bubble}
         </div>
       )}
-
       <button
-        type="button"
         onClick={onTap}
-        aria-label="Tap Spark to hear him say hello"
-        style={{ display: 'block', background: 'none', border: 'none', cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
+        aria-label="Tap Spark to say hello"
+        style={{ display: 'block', background: 'none', border: 'none', padding: 0, cursor: 'pointer', WebkitTapHighlightColor: 'transparent' }}
       >
-        <SparkMascot mode={speaking ? 'talk' : 'hello'} className={className} />
+        <SparkMascot mode={shown} className={className} />
       </button>
     </div>
   );
