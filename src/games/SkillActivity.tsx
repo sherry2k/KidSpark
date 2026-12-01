@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import ItemIcon from '../components/mechanics/ItemIcon';
 import KeepsakeView from '../components/KeepsakeView';
+import SparkMascot from '../components/SparkMascot';
+import SparkResult from '../components/SparkResult';
 import GatherStage from '../components/mechanics/GatherStage';
 import StirStage from '../components/mechanics/StirStage';
 import PourStage from '../components/mechanics/PourStage';
@@ -14,24 +16,36 @@ import DrawStage from '../components/mechanics/DrawStage';
 import SortStage from '../components/mechanics/SortStage';
 import AnimalStage from '../components/mechanics/AnimalStage';
 import GardenPlotStage from '../components/mechanics/GardenPlotStage';
-import { Activity, StagePayload, STEP_LABEL } from '../data/activityTypes';
+import { Activity, AnyStep, StagePayload, STEP_LABEL } from '../data/activityTypes';
 import { saveKeepsake } from '../utils/keepsakes';
-import { buzz, speak, stopSpeaking, isVoiceEnabled, setVoiceEnabled, POP } from '../utils/kidJuice';
+import { buzz, POP } from '../utils/kidJuice';
 import { playClick, playComplete } from '../utils/sounds';
-import SkillActivity from '../games/SkillActivity';
-import { getActivity, isRebuilt } from '../data/skillActivities';
-import { shadowFor } from '../data/categoryTiers';
-
+import {
+  playSparkIntro,
+  playSparkVoice,
+  sparkReact,
+  stopSparkVoice,
+  subscribeSparkSpeaking,
+  isSparkVoiceEnabled,
+  setSparkVoiceEnabled,
+} from '../utils/sparkVoice';
 
 /**
  * SkillActivity — runs any rebuilt activity, in any category.
  *
- * Replaces CookingActivity: same structure (intro → steps → result), but it
- * speaks every step kind, so Garden, Beauty and Art come for free.
+ * Intro → steps → result, with Spark as the guide:
+ *  - Spark waves on the intro card and says his Skills opening line (first
+ *    activity of each visit to the app).
+ *  - Spark sits on the step card. If a child is stuck on a guided step for a
+ *    while he starts waving and says "Need a hand?". Tapping him plays a hint
+ *    clip. Asking for help is free — it never costs a star.
+ *  - Stars are earned from how smoothly the child got through: 0 stuck steps
+ *    = 3 stars, 1–2 = 2 stars, 3 or more = 1 star. Free-play steps
+ *    (decorate, draw, dress, mix, garden) never count as "stuck".
+ *  - The result screen uses SparkResult (cheer / proud / comfort + voice line).
  *
- * The intro card is load-bearing, not decoration: mobile browsers only allow
- * audio and speech after a real tap, so the big start button is what unlocks
- * the voice-over for the whole activity.
+ * The intro card is load-bearing: mobile browsers only allow audio after a
+ * real tap, so the big start button is what unlocks Spark's voice.
  */
 
 interface Props {
@@ -43,11 +57,28 @@ interface Props {
   shadow: string;
   stars: number;
   onBack: () => void;
+  /** 1–3, earned from how smoothly the activity went (once per visit) */
   onComplete: (stars: number) => void;
   ageBand?: 'young' | 'mid' | 'older';
 }
 
 type Phase = 'intro' | 'playing' | 'result';
+
+/** Seconds on one guided step before Spark offers help. Free-play kinds are absent on purpose. */
+const STUCK_AFTER_S: Partial<Record<AnyStep['kind'], number>> = {
+  gather: 25,
+  sort: 45,
+  pour: 20,
+  stir: 20,
+  time: 25,
+  scrub: 20,
+  animals: 40,
+};
+
+/** Spark says his Skills opening line once per app visit, not on every activity. */
+let introPlayedThisVisit = false;
+
+const starsFromStuck = (stuck: number) => (stuck === 0 ? 3 : stuck <= 2 ? 2 : 1);
 
 const SkillActivity: React.FC<Props> = ({
   activity,
@@ -62,9 +93,13 @@ const SkillActivity: React.FC<Props> = ({
   const [phase, setPhase] = useState<Phase>('intro');
   const [stepIndex, setStepIndex] = useState(0);
   const [made, setMade] = useState<StagePayload | null>(null);
-  const [voiceOn, setVoiceOn] = useState(isVoiceEnabled());
+  const [sparkOn, setSparkOn] = useState(isSparkVoiceEnabled());
+  const [sparkTalking, setSparkTalking] = useState(false);
+  const [needHelp, setNeedHelp] = useState(false);
+  const [earned, setEarned] = useState(3);
   const [showOff, setShowOff] = useState(false);
   const awarded = useRef(false);
+  const stuckSteps = useRef(0);
 
   const forgiveness = ageBand === 'young' ? 1.7 : ageBand === 'older' ? 0.8 : 1;
   const step = activity.steps[stepIndex];
@@ -72,13 +107,36 @@ const SkillActivity: React.FC<Props> = ({
   /** A garden-only activity has no single artefact — don't clutter the shelf. */
   const skipKeepsake = activity.steps.every((s) => s.kind === 'garden');
 
-  useEffect(() => () => stopSpeaking(), []);
+  useEffect(() => subscribeSparkSpeaking(setSparkTalking), []);
+  useEffect(() => () => stopSparkVoice(), []);
+
+  /* Spark offers help when a child lingers on a guided step. */
+  useEffect(() => {
+    setNeedHelp(false);
+    if (phase !== 'playing' || !step) return;
+    const secs = STUCK_AFTER_S[step.kind];
+    if (!secs) return;
+    const t = setTimeout(() => {
+      stuckSteps.current += 1;
+      setNeedHelp(true);
+    }, (secs * 1000) / (ageBand === 'young' ? 0.7 : 1));
+    return () => clearTimeout(t);
+  }, [phase, stepIndex, step, ageBand]);
 
   const start = () => {
     playClick();
     buzz('soft');
-    speak(activity.hook); // first real gesture — unlocks speech on iOS/Android
+    if (!introPlayedThisVisit) {
+      introPlayedThisVisit = true;
+      playSparkIntro('skills'); // first real gesture — unlocks audio on iOS/Android
+    }
     setPhase('playing');
+  };
+
+  const askSpark = () => {
+    buzz('tick');
+    setNeedHelp(false);
+    playSparkVoice('hint');
   };
 
   const advance = (payload?: StagePayload) => {
@@ -88,6 +146,7 @@ const SkillActivity: React.FC<Props> = ({
     if (stepIndex + 1 < activity.steps.length) {
       setStepIndex((i) => i + 1);
       buzz('soft');
+      sparkReact('correct'); // now and then, never twice in a row
     } else {
       finish(carried);
     }
@@ -111,31 +170,32 @@ const SkillActivity: React.FC<Props> = ({
       });
     }
 
+    const got = starsFromStuck(stuckSteps.current);
+    setEarned(got);
+
     if (!awarded.current) {
       awarded.current = true;
-      onComplete(3);
+      onComplete(got);
     }
 
     setPhase('result');
-    setTimeout(() => speak(`You made ${activity.result.name}! ${activity.funFact}`), 500);
   };
 
   const replay = () => {
     playClick();
-    stopSpeaking();
+    stopSparkVoice();
     awarded.current = true; // stars once per visit, not per replay
+    stuckSteps.current = 0;
     setMade(null);
     setStepIndex(0);
     setPhase('playing');
-    speak(activity.hook);
   };
 
-  const toggleVoice = () => {
-    const next = !voiceOn;
-    setVoiceOn(next);
-    setVoiceEnabled(next);
+  const toggleSpark = () => {
+    const next = !sparkOn;
+    setSparkOn(next);
+    setSparkVoiceEnabled(next);
     playClick();
-    if (next) speak('Voice on!');
   };
 
   const stage = useMemo(() => {
@@ -184,7 +244,12 @@ const SkillActivity: React.FC<Props> = ({
   /* ---------------------------------------------------------------- */
   if (phase === 'intro') {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center px-5 pb-8 text-center">
+      <div className="flex-1 flex flex-col items-center justify-center px-5 pb-8 text-center" style={{ position: 'relative' }}>
+        {/* Spark, top right, waving */}
+        <div style={{ position: 'absolute', top: 4, right: 10, width: 84 }}>
+          <SparkMascot mode="hello" className="w-full" />
+        </div>
+
         <motion.div initial={{ scale: 0.7, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={POP}>
           <motion.div animate={{ y: [0, -10, 0], rotate: [0, -4, 4, 0] }} transition={{ duration: 3, repeat: Infinity }}>
             <ItemIcon icon={activity.result.icon} size={130} label={activity.result.name} />
@@ -258,6 +323,7 @@ const SkillActivity: React.FC<Props> = ({
               <motion.span
                 key={i}
                 className="text-4xl"
+                style={i < earned ? undefined : { opacity: 0.22, filter: 'grayscale(1)' }}
                 initial={{ scale: 0, rotate: -90 }}
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ delay: 0.15 + i * 0.14, type: 'spring' }}
@@ -266,6 +332,9 @@ const SkillActivity: React.FC<Props> = ({
               </motion.span>
             ))}
           </div>
+
+          {/* Spark: cheers for 3 stars, proud for 2, kind for 1 — and says a line to match */}
+          <SparkResult stars={earned} className="w-28" />
 
           {!skipKeepsake && (
             <motion.button
@@ -305,7 +374,7 @@ const SkillActivity: React.FC<Props> = ({
               🔄 Again
             </motion.button>
             <motion.button
-              onClick={() => { playClick(); stopSpeaking(); onBack(); }}
+              onClick={() => { playClick(); stopSparkVoice(); onBack(); }}
               className={`rounded-2xl px-6 py-4 text-white font-bold border-4 border-white bg-gradient-to-r ${gradient}`}
               style={{ boxShadow: `0 5px 0 ${shadow}`, fontFamily: "'Bubblegum One', cursive" }}
               whileTap={{ scale: 0.95, y: 3 }}
@@ -342,6 +411,8 @@ const SkillActivity: React.FC<Props> = ({
   }
 
   /* ---------------------------------------------------------------- */
+  const sparkMode = sparkTalking ? 'talk' : needHelp ? 'wave' : 'hello';
+
   return (
     <div className="flex-1 overflow-y-auto px-4 pb-8">
       <div className="max-w-md mx-auto">
@@ -362,36 +433,82 @@ const SkillActivity: React.FC<Props> = ({
           <div className="flex items-center gap-2">
             <span className="text-sm font-bold text-gray-500">⭐ {stars}</span>
             <button
-              onClick={toggleVoice}
+              onClick={toggleSpark}
               className="rounded-full bg-white/90 border-4 border-white w-11 h-11 flex items-center justify-center text-lg"
               style={{ boxShadow: '0 4px 0 rgba(0,0,0,.10)' }}
-              aria-label={voiceOn ? 'Turn voice off' : 'Turn voice on'}
+              aria-label={sparkOn ? "Turn Spark's voice off" : "Turn Spark's voice on"}
             >
-              {voiceOn ? '🔊' : '🔇'}
+              {sparkOn ? '🔊' : '🔇'}
             </button>
           </div>
         </div>
 
-        <motion.button
-          key={`say-${stepIndex}`}
-          onClick={() => step && speak(step.say)}
-          className={`w-full text-left rounded-3xl p-4 mb-4 text-white border-4 border-white bg-gradient-to-r ${gradient}`}
-          style={{ boxShadow: `0 6px 0 ${shadow}` }}
-          initial={{ y: -14, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={POP}
-        >
-          <p className="text-[11px] uppercase tracking-widest opacity-80 font-bold">
-            Step {stepIndex + 1} of {activity.steps.length}
-          </p>
-          <p
-            className="text-lg md:text-xl font-bold leading-tight"
-            style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '1px 2px 0 rgba(0,0,0,.18)' }}
+        {/* the instruction card, with Spark perched on its top-right corner */}
+        <div style={{ position: 'relative', marginTop: 34, marginBottom: 16 }}>
+          <motion.div
+            key={`say-${stepIndex}`}
+            className={`w-full text-left rounded-3xl p-4 text-white border-4 border-white bg-gradient-to-r ${gradient}`}
+            style={{ boxShadow: `0 6px 0 ${shadow}`, paddingRight: 84 }}
+            initial={{ y: -14, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={POP}
           >
-            {step?.say}
-          </p>
-          <p className="text-xs opacity-80 mt-1">🔊 tap to hear it again</p>
-        </motion.button>
+            <p className="text-[11px] uppercase tracking-widest opacity-80 font-bold">
+              Step {stepIndex + 1} of {activity.steps.length}
+            </p>
+            <p
+              className="text-lg md:text-xl font-bold leading-tight"
+              style={{ fontFamily: "'Bubblegum One', cursive", textShadow: '1px 2px 0 rgba(0,0,0,.18)' }}
+            >
+              {step?.say}
+            </p>
+          </motion.div>
+
+          <button
+            onClick={askSpark}
+            aria-label="Ask Spark for a hint"
+            style={{
+              position: 'absolute',
+              top: -34,
+              right: 6,
+              width: 76,
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              WebkitTapHighlightColor: 'transparent',
+            }}
+          >
+            <SparkMascot mode={sparkMode} className="w-full" />
+          </button>
+
+          <AnimatePresence>
+            {needHelp && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.6, y: 6 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.6 }}
+                transition={POP}
+                onClick={askSpark}
+                style={{
+                  position: 'absolute',
+                  top: -30,
+                  right: 88,
+                  background: '#fff',
+                  border: '3px solid #FFD63A',
+                  borderRadius: 16,
+                  padding: '4px 10px',
+                  fontFamily: "'Bubblegum One', cursive",
+                  fontSize: 13,
+                  color: '#6A2CFF',
+                  whiteSpace: 'nowrap',
+                  boxShadow: '0 3px 0 rgba(0,0,0,.12)',
+                }}
+              >
+                Need a hand? Tap me!
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
 
         <AnimatePresence mode="wait">
           <motion.div
