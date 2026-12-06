@@ -8,7 +8,9 @@ import FeedbackButton, { buildId } from '../components/FeedbackButton';
 import SparkTapButton from '../components/SparkTapButton';
 import { playSparkIntro } from '../utils/sparkVoice';
 import WhatsNew from '../components/WhatsNew';
-import { isWinter, SnowFall, SnowCap, Icicles, SnowDrift, WINTER_BG, DRIFT_PAD } from '../components/WinterDecor';
+import { isWinter, SnowFall, SnowCap, Icicles, WINTER_BG, DRIFT_PAD } from '../components/WinterDecor';
+import SnowmanPal from '../components/SnowmanPal';
+import NewGamesStrip from '../components/NewGamesStrip';
 
 /**
  * HomeScreen — same screen, without the main-thread tax.
@@ -41,6 +43,13 @@ import { isWinter, SnowFall, SnowCap, Icicles, SnowDrift, WINTER_BG, DRIFT_PAD }
  * game cards, icicles on the welcome banner, a few falling snowflakes and the
  * snowy ground with the snowman. All of it is decoration: it ignores taps, and
  * with winter off the screen is exactly the same as before.
+ *
+ * NEW (Dec 2026)
+ *
+ *  - <NewGamesStrip /> under the Welcome banner: the newest games, tap to open.
+ *    It hides itself when nothing is fresh (see components/NewGamesStrip.tsx).
+ *  - <SnowmanPal /> instead of <SnowDrift />: the snowman reacts when tapped
+ *    (wobble / hop, snowflakes, a short speech bubble). Only he is tappable.
  */
 
 interface HomeScreenProps {
@@ -256,6 +265,11 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="absolute right-3 md:right-5 bottom-1 z-20">
           <SparkTapButton className="w-[68px] md:w-24" />
         </div>
+      </motion.div>
+
+      {/* ---------------- NEW: fresh games strip ---------------- */}
+      <motion.div {...rise(3)}>
+        <NewGamesStrip onSelectMode={onSelectMode} />
       </motion.div>
 
       {/* ---------------- daily challenge ---------------- */}
@@ -503,7 +517,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
       <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: WINTER_BG }}>
         {body}
         <SnowFall count={18} />
-        <SnowDrift />
+        <SnowmanPal />
       </div>
     );
   }
