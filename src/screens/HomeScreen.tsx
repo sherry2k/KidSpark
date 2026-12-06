@@ -46,7 +46,9 @@ import NewGamesStrip from '../components/NewGamesStrip';
  *
  * NEW (Dec 2026)
  *
- *  - <NewGamesStrip /> under the Welcome banner: the newest games, tap to open.
+ *  - ONE banner (welcome + streak) instead of two, so more game cards fit on the first screen.
+ *    COMPACT_CARDS (near the top of this file) can switch the grid to 3 smaller cards per row.
+ *  - <NewGamesStrip /> under the banner: the newest games, tap to open.
  *    It hides itself when nothing is fresh (see components/NewGamesStrip.tsx).
  *  - <SnowmanPal /> instead of <SnowDrift />: the snowman reacts when tapped
  *    (wobble / hop, snowflakes, a short speech bubble). Only he is tappable.
@@ -63,6 +65,10 @@ interface HomeScreenProps {
 }
 
 const FONT = "'Fredoka', 'Arial Black', sans-serif";
+
+/* true = 3 smaller game cards per row (emoji + name, no description), so a lot more games fit on the first screen.
+   false = the normal 2 big cards per row. */
+const COMPACT_CARDS = false;
 
 const GAME_MODE_STYLES: Record<string, { gradient: string; shadow: string; difficulty: string; stars: string }> = {
   learn: { gradient: 'from-blue-400 to-cyan-500', shadow: '#0369A1', difficulty: 'Easy', stars: '⭐' },
@@ -216,44 +222,48 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </motion.div>
 
-      {/* ---------------- streak banner ---------------- */}
-      <motion.div className="mx-4 md:mx-6 mb-4" {...rise(1)}>
+      {/* ---------------- ONE banner: welcome + streak (was two banners) ---------------- */}
+      <motion.div className="mx-4 md:mx-6 mb-4 relative" {...rise(1)}>
         <div
-          className={`bg-gradient-to-r ${streakInfo.color} rounded-3xl p-4 md:p-5 text-white border-4 border-white relative overflow-hidden`}
+          className={`bg-gradient-to-r ${streakInfo.color} rounded-3xl text-white border-4 border-white relative overflow-hidden`}
           /* static shadow — the animated box-shadow loop repainted this every frame */
-          style={{ boxShadow: '0 8px 0 rgba(0,0,0,0.15), 0 12px 25px rgba(0,0,0,0.2)' }}
+          style={{
+            boxShadow: '0 8px 0 rgba(0,0,0,0.15), 0 12px 25px rgba(0,0,0,0.2)',
+            /* inline spacing: the phone CSS reset zeroes Tailwind padding. Right side leaves room for Spark. */
+            padding: '10px 80px 10px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            minHeight: 68,
+          }}
         >
-          <div className="absolute top-2 right-2 text-yellow-200 text-2xl ks-twinkle">✨</div>
-          <div className="absolute bottom-2 left-2 text-yellow-200 text-xl ks-twinkle ks-d3">✨</div>
+          <div className="absolute bottom-1 left-1 text-yellow-200 text-base ks-twinkle ks-d3">✨</div>
 
-          <div className="flex items-center gap-4">
-            <div className="text-5xl md:text-6xl ks-bob-tilt">{streakInfo.emoji}</div>
-            <div className="flex-1">
-              <h3 className="text-xl md:text-2xl font-black" style={{ fontFamily: FONT, textShadow: '2px 2px 0 rgba(0,0,0,0.2)' }}>
-                {progress.streak === 0 ? 'Welcome!' : `Day ${progress.streak} Streak!`}
-              </h3>
-              <p className="text-sm md:text-base opacity-95 font-semibold">{streakInfo.message}</p>
-              {isNewDay && progress.streak > 0 && (
-                <p className="text-xs md:text-sm mt-1 bg-white/20 rounded-full px-3 py-1 inline-block">
-                  🎁 Play today to keep your streak!
-                </p>
-              )}
-            </div>
+          <div
+            className="ks-bob-tilt"
+            style={{
+              width: 46,
+              height: 46,
+              flex: '0 0 auto',
+              borderRadius: '50%',
+              background: 'rgba(255,255,255,0.22)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 28,
+              lineHeight: 1,
+            }}
+          >
+            {streakInfo.emoji}
           </div>
-        </div>
-      </motion.div>
 
-      {/* ---------------- welcome ---------------- */}
-      <motion.div className="mx-4 md:mx-6 mb-4 relative" {...rise(2)}>
-        <div className="bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 rounded-3xl px-4 py-5 md:p-6 text-white shadow-xl relative overflow-hidden flex items-center">
-          <div className="absolute -top-4 -right-4 text-7xl opacity-20 rotate-12 pointer-events-none">🎓</div>
-
-          <div className="relative z-10 w-full pr-[80px] md:pr-28 text-center">
-            <h2 className="text-[17px] md:text-2xl font-black mb-2" style={{ fontFamily: FONT, textShadow: '2px 2px 0 rgba(0,0,0,0.2)' }}>
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontFamily: FONT, fontWeight: 900, fontSize: 16, lineHeight: 1.15, textShadow: '2px 2px 0 rgba(0,0,0,0.2)' }}>
               Welcome back, {profile.name || 'Little Star'}! 🎉
             </h2>
-            <p className="text-white/90 text-sm md:text-base font-semibold" style={{ textShadow: '1px 1px 0 rgba(0,0,0,0.2)' }}>
-              Ready to learn and play today?
+            {/* the streak number is already in the profile chip at the top, so this line stays short */}
+            <p style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.2, opacity: 0.95, marginTop: 3, textShadow: '1px 1px 0 rgba(0,0,0,0.2)' }}>
+              {isNewDay && progress.streak > 0 ? '🎁 Play today to keep your streak!' : streakInfo.message}
             </p>
           </div>
         </div>
@@ -366,7 +376,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
         </h3>
 
         <div
-          className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 max-w-4xl mx-auto"
+          className={`grid ${COMPACT_CARDS ? 'grid-cols-3 md:grid-cols-4' : 'grid-cols-2 md:grid-cols-3'} gap-3 md:gap-4 max-w-4xl mx-auto`}
           style={winter ? { rowGap: 20 } : undefined}
         >
           {orderedModes.map((mode, index) => {
@@ -385,7 +395,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
                 <motion.button
                   onClick={() => { playClick(); playSparkIntro(mode.id); onSelectMode(mode.id); }}
                   className={`bg-gradient-to-br ${style.gradient} rounded-3xl p-4 md:p-5 text-white border-4 border-white relative overflow-hidden`}
-                  style={{ boxShadow: `0 8px 0 ${style.shadow}, 0 12px 25px rgba(0,0,0,0.2)`, minHeight: 160, width: '100%', height: '100%' }}
+                  style={{ boxShadow: `0 8px 0 ${style.shadow}, 0 12px 25px rgba(0,0,0,0.2)`, minHeight: COMPACT_CARDS ? 112 : 144, width: '100%', height: '100%', ...(COMPACT_CARDS ? { padding: '12px 4px 8px' } : {}) }}
                   initial={{ y: 16, opacity: 0 }}
                   animate={{ y: 0, opacity: 1 }}
                   /* capped: the last card lands at ~0.25s no matter how many games you add */
@@ -402,21 +412,21 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
                     <div
                       data-kind="new"
                       className="absolute z-10 text-center text-white font-bold bg-gradient-to-r from-red-500 to-pink-500 shadow-md pointer-events-none"
-                      style={{ top: 16, right: -32, width: 110, transform: 'rotate(40deg)', fontSize: 13, letterSpacing: '1px', padding: '2px 0', borderTop: '2px solid #fff', borderBottom: '2px solid #fff' }}
+                      style={COMPACT_CARDS ? { top: 10, right: -30, width: 86, transform: 'rotate(40deg)', fontSize: 10, letterSpacing: '1px', padding: '1px 0', borderTop: '2px solid #fff', borderBottom: '2px solid #fff' } : { top: 16, right: -32, width: 110, transform: 'rotate(40deg)', fontSize: 13, letterSpacing: '1px', padding: '2px 0', borderTop: '2px solid #fff', borderBottom: '2px solid #fff' }}
                     >
                       NEW
                     </div>
                   )}
 
-                  <div className={`text-5xl md:text-6xl mb-2 text-center ks-bob-tilt ks-d${(index % 5) + 1}`}>{mode.emoji}</div>
+                  <div className={`${COMPACT_CARDS ? 'text-4xl md:text-5xl mb-1' : 'text-5xl md:text-6xl mb-2'} text-center ks-bob-tilt ks-d${(index % 5) + 1}`}>{mode.emoji}</div>
 
                   <h4
-                    className="text-lg md:text-xl font-black mb-1 text-center"
+                    className={`${COMPACT_CARDS ? 'text-sm md:text-base' : 'text-lg md:text-xl'} font-black mb-1 text-center`}
                     style={{ fontFamily: FONT, textShadow: '2px 2px 0 rgba(0,0,0,0.15)' }}
                   >
                     {mode.name}
                   </h4>
-                  <p className="text-white/90 text-xs md:text-sm text-center mb-2 leading-tight">{mode.description}</p>
+                  {!COMPACT_CARDS && <p className="text-white/90 text-xs md:text-sm text-center mb-2 leading-tight">{mode.description}</p>}
                   <div className="flex items-center justify-center gap-1 mt-auto">
                     <span className="text-sm md:text-base">{style.stars}</span>
                     <span className="text-xs md:text-sm text-white/90 font-semibold">{style.difficulty}</span>
