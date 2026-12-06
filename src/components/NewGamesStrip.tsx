@@ -62,7 +62,7 @@ const NewGamesStrip: React.FC<{ onSelectMode: (mode: string) => void }> = ({ onS
   return (
     <div style={{ marginTop: 10, marginBottom: 6 }}>
       <style>{`.ks-newstrip::-webkit-scrollbar{display:none}`}</style>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', marginBottom: 2 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '0 16px', marginBottom: 0 }}>
         <span
           style={{
             fontFamily: FONT,
@@ -88,7 +88,7 @@ const NewGamesStrip: React.FC<{ onSelectMode: (mode: string) => void }> = ({ onS
           display: 'flex',
           gap: 10,
           overflowX: 'auto',
-          padding: '8px 16px 14px',
+          padding: '6px 16px 12px',
           scrollSnapType: 'x proximity',
           WebkitOverflowScrolling: 'touch',
           scrollbarWidth: 'none',
@@ -104,20 +104,20 @@ const NewGamesStrip: React.FC<{ onSelectMode: (mode: string) => void }> = ({ onS
             whileTap={{ scale: 0.95, y: 3 }}
             style={{
               flex: '0 0 auto',
-              width: 128,
-              minHeight: 104,
+              width: 120,
+              minHeight: 88,
               position: 'relative',
               background: g.grad,
               color: '#fff',
               border: '3px solid #fff',
               borderRadius: 20,
               boxShadow: `0 5px 0 ${g.shadow}, 0 8px 16px rgba(0,0,0,.18)`,
-              padding: '10px 8px 8px',
+              padding: '8px 6px 7px',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 3,
+              gap: 2,
               scrollSnapAlign: 'start',
               WebkitTapHighlightColor: 'transparent',
             }}
@@ -144,8 +144,8 @@ const NewGamesStrip: React.FC<{ onSelectMode: (mode: string) => void }> = ({ onS
                 NEW
               </span>
             )}
-            <span style={{ fontSize: 34, lineHeight: 1 }}>{g.emoji}</span>
-            <span style={{ fontFamily: FONT, fontWeight: 900, fontSize: 14, lineHeight: 1.1, textAlign: 'center', textShadow: '1px 2px 0 rgba(0,0,0,.2)' }}>
+            <span style={{ fontSize: 28, lineHeight: 1 }}>{g.emoji}</span>
+            <span style={{ fontFamily: FONT, fontWeight: 900, fontSize: 13, lineHeight: 1.1, textAlign: 'center', textShadow: '1px 2px 0 rgba(0,0,0,.2)' }}>
               {g.title}
             </span>
             <span style={{ fontSize: 10.5, fontWeight: 700, background: 'rgba(255,255,255,.25)', borderRadius: 999, padding: '1px 8px' }}>
