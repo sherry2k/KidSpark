@@ -11,17 +11,19 @@ import { playClick, playCorrect, playWrong, playComplete } from '../utils/sounds
 import SparkResult from '../components/SparkResult';
 import MissingLetter from './MissingLetter';
 import TraceLetter from './TraceLetter';
+import SentenceBuilder from './SentenceBuilder';
 
 /**
- * Words — a small hub with three games:
+ * Words — a small hub with four games:
  *
+ *   Sentence Builder NEW: tap the scrambled words to build a sentence (see SentenceBuilder.tsx).
  *   Trace the Letter NEW: trace capital and small letters with your finger (see TraceLetter.tsx).
  *   Missing Letter   a picture and its word with one letter missing (see MissingLetter.tsx).
  *   Build the Word   the game you already had: tap the scrambled letters in order.
  *
  * Build the Word and Missing Letter use the same word list (wordBuilderWords)
- * and the same age level. The NEW ribbon on Trace the Letter goes away by
- * itself after TRACE_NEW_UNTIL.
+ * and the same age level. The NEW ribbons on Sentence Builder and Trace the
+ * Letter go away by themselves after SENTENCE_NEW_UNTIL / TRACE_NEW_UNTIL.
  */
 
 interface WordBuilderProps {
@@ -400,6 +402,10 @@ const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, p
 /* The Words menu                                                      */
 /* ================================================================== */
 
+/** the NEW ribbon on Sentence Builder disappears by itself after this day */
+const SENTENCE_NEW_UNTIL = '2027-01-08';
+const FRESH_SENTENCE = Date.now() < Date.parse(SENTENCE_NEW_UNTIL);
+
 /** the NEW ribbon on Trace the Letter disappears by itself after this day */
 const TRACE_NEW_UNTIL = '2026-12-31';
 const FRESH_TRACE = Date.now() < Date.parse(TRACE_NEW_UNTIL);
@@ -410,7 +416,7 @@ const FRESH = Date.now() < Date.parse(NEW_UNTIL);
 
 const FONT = "'Fredoka', ui-rounded, system-ui, sans-serif";
 
-type Mode = 'menu' | 'build' | 'missing' | 'trace';
+type Mode = 'menu' | 'build' | 'missing' | 'trace' | 'sentence';
 
 const CARDS: {
   id: Exclude<Mode, 'menu'>;
@@ -422,6 +428,7 @@ const CARDS: {
   stars: number;
   isNew: boolean;
 }[] = [
+  { id: 'sentence', title: 'Sentence Builder', sub: 'Put the words in order!', icon: '💬', grad: 'from-orange-400 to-amber-500', shadow: '#B45309', stars: 2, isNew: FRESH_SENTENCE },
   { id: 'trace', title: 'Trace the Letter', sub: 'Draw it with your finger!', icon: '✏️', grad: 'from-emerald-400 to-teal-500', shadow: '#0F766E', stars: 1, isNew: FRESH_TRACE },
   { id: 'missing', title: 'Missing Letter', sub: 'Find the missing letter!', icon: '🔍', grad: 'from-sky-400 to-blue-500', shadow: '#1D4ED8', stars: 1, isNew: FRESH },
   { id: 'build', title: 'Build the Word', sub: 'Put the letters in order!', icon: '🧩', grad: 'from-purple-500 to-pink-500', shadow: '#6B21A8', stars: 2, isNew: false },
@@ -433,6 +440,7 @@ const WordBuilder: React.FC<WordBuilderProps> = (props) => {
   if (mode === 'build') return <BuildGame {...props} onBack={() => setMode('menu')} />;
   if (mode === 'missing') return <MissingLetter {...props} onBack={() => setMode('menu')} />;
   if (mode === 'trace') return <TraceLetter {...props} onBack={() => setMode('menu')} />;
+  if (mode === 'sentence') return <SentenceBuilder {...props} onBack={() => setMode('menu')} />;
 
   /* NEW cards first */
   const cards = [...CARDS].sort((a, b) => Number(b.isNew) - Number(a.isNew));
