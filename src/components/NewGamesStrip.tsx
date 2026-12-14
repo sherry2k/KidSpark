@@ -31,15 +31,11 @@ interface NewGame {
 }
 
 const NEW_GAMES: NewGame[] = [
+  { id: 'sudoku', title: 'Picture Sudoku', emoji: '🎲', mode: 'puzzle', where: 'Puzzle', added: '2026-12-14', grad: 'linear-gradient(135deg,#A78BFA,#EC4899)', shadow: '#6D28D9' },
   { id: 'sentence', title: 'Sentence Builder', emoji: '💬', mode: 'wordbuilder', where: 'Words', added: '2026-12-09', grad: 'linear-gradient(135deg,#FBBF24,#F97316)', shadow: '#B45309' },
   { id: 'trace', title: 'Trace the Letter', emoji: '✏️', mode: 'wordbuilder', where: 'Words', added: '2026-12-06', grad: 'linear-gradient(135deg,#34D399,#14B8A6)', shadow: '#0F766E' },
   { id: 'coins', title: 'Count the Coins', emoji: '💰', mode: 'math', where: 'Math', added: '2026-11-29', grad: 'linear-gradient(135deg,#FB923C,#F59E0B)', shadow: '#B45309' },
   { id: 'space', title: 'Space & Animal Homes', emoji: '🚀', mode: 'learn', where: 'Learn', added: '2026-11-29', grad: 'linear-gradient(135deg,#60A5FA,#22D3EE)', shadow: '#0369A1' },
-  { id: 'missing', title: 'Missing Letter', emoji: '🔍', mode: 'wordbuilder', where: 'Words', added: '2026-11-26', grad: 'linear-gradient(135deg,#38BDF8,#3B82F6)', shadow: '#1D4ED8' },
-  { id: 'helpers', title: 'Who Helps Us?', emoji: '🚒', mode: 'memory', where: 'Memory', added: '2026-11-24', grad: 'linear-gradient(135deg,#4ADE80,#10B981)', shadow: '#047857' },
-  { id: 'firstsound', title: 'First Sound', emoji: '🔤', mode: 'sounds', where: 'Sounds', added: '2026-11-24', grad: 'linear-gradient(135deg,#818CF8,#A855F7)', shadow: '#4338CA' },
-  { id: 'rhyme', title: 'Rhyme Time', emoji: '🎵', mode: 'sounds', where: 'Sounds', added: '2026-11-22', grad: 'linear-gradient(135deg,#F472B6,#F43F5E)', shadow: '#BE185D' },
-  { id: 'order', title: 'Number Order', emoji: '🔢', mode: 'math', where: 'Math', added: '2026-11-22', grad: 'linear-gradient(135deg,#F87171,#EC4899)', shadow: '#B91C1C' },
 ];
 
 const SHOW_DAYS = 21;
