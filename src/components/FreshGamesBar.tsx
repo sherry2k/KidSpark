@@ -48,7 +48,9 @@ const FreshGamesBar: React.FC<{ onSelectMode: (mode: string) => void }> = ({ onS
     <div
       style={{
         position: 'relative',
-        margin: '0 16px 16px',
+        /* the phone CSS reset zeroes the cards' Tailwind margins, so the space is set here:
+           full width like the cards around it, with clear room above and below */
+        margin: '18px 0 16px', width: '100%',
         height: 68,
         border: '3px solid #fff',
         borderRadius: 20,
