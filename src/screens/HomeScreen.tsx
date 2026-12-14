@@ -232,7 +232,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
       </motion.div>
 
       {/* ---------------- ONE banner: welcome + streak (was two banners) ---------------- */}
-      <motion.div className="mx-4 md:mx-6 mb-4 relative" {...rise(1)}>
+      <motion.div className="mb-4 relative" style={{ margin: 0 }} {...rise(1)}>
         {winter ? (
           /* winter: welcome + Snowflake Trail in ONE card */
           <WinterTrailCard name={profile.name || 'Little Star'} streak={progress.streak} playedToday={!isNewDay} />
@@ -301,7 +301,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
       </motion.div>
 
       {/* ---------------- daily challenge ---------------- */}
-      <motion.div className="mx-4 md:mx-6 mb-4" {...rise(3)}>
+      <motion.div className="mb-4" style={{ margin: '0 0 14px' }} {...rise(3)}>
         <motion.button
           onClick={() => { if (!challengeCompleted) { playSparkIntro(todayChallenge.gameMode); onSelectMode(todayChallenge.gameMode); } }}
           className="w-full text-left"
