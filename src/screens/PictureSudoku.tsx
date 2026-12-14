@@ -4,6 +4,7 @@ import SparkResult from '../components/SparkResult';
 import SparkMascot, { SparkMode } from '../components/SparkMascot';
 import { playClick, playCorrect, playWrong, playComplete } from '../utils/sounds';
 import { playSparkVoice } from '../utils/sparkVoice';
+import { isWinter } from '../components/WinterDecor';
 
 /**
  * Picture Sudoku (Puzzle hub)
@@ -60,6 +61,13 @@ const POP = { type: 'spring' as const, stiffness: 420, damping: 18 };
 const Pic: React.FC<{ icon: string; size: number }> = ({ icon, size }) => (
   <span role="img" aria-label={icon} style={{ fontSize: size, lineHeight: 1, display: 'block' }}>{icon}</span>
 );
+
+/** winter (15 Nov - 15 Feb): these sets show up more often than the normal ones */
+const WINTER_SETS: string[][] = [
+  ['⛄', '🐧', '🧤', '❄️'],
+  ['🧣', '🎿', '☕', '🌲'],
+  ['🧥', '🧣', '🧤', '🧦'],
+];
 
 /* ---------------- puzzle making ---------------- */
 
@@ -283,7 +291,9 @@ const PictureSudoku: React.FC<Props> = ({ onWin, onExit, level }) => {
     setSolution(sol);
     setGrid(start);
     setGiven(start.map((row) => row.map((v) => v !== -1)));
-    setIcons(shuffle(PICTURE_SETS[Math.floor(Math.random() * PICTURE_SETS.length)]).slice(0, size));
+    /* in winter, 2 of every 3 boards use a winter set */
+    const pool = isWinter() ? [...WINTER_SETS, ...WINTER_SETS, ...PICTURE_SETS.slice(0, 3)] : PICTURE_SETS;
+    setIcons(shuffle(pool[Math.floor(Math.random() * pool.length)]).slice(0, size));
     setBrush(null);
     setWrong(null);
     setMessage(null);

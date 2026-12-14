@@ -8,9 +8,9 @@ import FeedbackButton, { buildId } from '../components/FeedbackButton';
 import SparkTapButton from '../components/SparkTapButton';
 import { playSparkIntro } from '../utils/sparkVoice';
 import WhatsNew from '../components/WhatsNew';
-import { isWinter, SnowFall, SnowCap, Icicles, WINTER_BG, DRIFT_PAD } from '../components/WinterDecor';
+import { isWinter, SnowFall, SnowCap, Icicles, DRIFT_PAD } from '../components/WinterDecor';
 import SnowmanPal from '../components/SnowmanPal';
-import NewGamesStrip from '../components/NewGamesStrip';
+import WinterBreakRow from '../components/WinterBreakRow';
 
 /**
  * HomeScreen — same screen, without the main-thread tax.
@@ -48,8 +48,10 @@ import NewGamesStrip from '../components/NewGamesStrip';
  *
  *  - ONE banner (welcome + streak) instead of two, so more game cards fit on the first screen.
  *    COMPACT_CARDS (near the top of this file) can switch the grid to 3 smaller cards per row.
- *  - <NewGamesStrip /> under the banner: the newest games, tap to open.
- *    It hides itself when nothing is fresh (see components/NewGamesStrip.tsx).
+ *  - WINTER BREAK (Dec 2026): <WinterBreakRow /> under the banner = a small Snowflake Trail card (left,
+ *    winter only, 7 days of the streak) + a "Fresh games!" card (right) that changes game by itself
+ *    every 4 seconds or by swipe. The list of fresh games is in components/NewGamesStrip.tsx.
+ *    New sky background, a soft shine on the game cards (winter only).
  *  - <SnowmanPal /> instead of <SnowDrift />: the snowman reacts when tapped
  *    (wobble / hop, snowflakes, a short speech bubble). Only he is tappable.
  */
@@ -65,6 +67,11 @@ interface HomeScreenProps {
 }
 
 const FONT = "'Fredoka', 'Arial Black', sans-serif";
+
+/* Winter Break sky: bright blue -> lilac -> pink, with a soft glow at the top (see the wrapper at the bottom of this file) */
+const WINTER_BREAK_BG = 'linear-gradient(180deg,#9EC5FF 0%,#C9D6FF 22%,#E3D4FF 50%,#F8DDF0 78%,#FFF1F6 100%)';
+const AURORA_BG =
+  'radial-gradient(ellipse 60% 50% at 25% 40%, rgba(94,234,212,.75), transparent 70%), radial-gradient(ellipse 55% 45% at 75% 30%, rgba(244,114,182,.6), transparent 70%)';
 
 /* true = 3 smaller game cards per row (emoji + name, no description), so a lot more games fit on the first screen.
    false = the normal 2 big cards per row. */
@@ -277,9 +284,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </motion.div>
 
-      {/* ---------------- NEW: fresh games strip ---------------- */}
-      <motion.div {...rise(3)}>
-        <NewGamesStrip onSelectMode={onSelectMode} />
+      {/* ---------------- NEW: Snowflake Trail (winter) + swapping Fresh games card ---------------- */}
+      <motion.div {...rise(2)}>
+        <WinterBreakRow winter={winter} streak={progress.streak} playedToday={!isNewDay} onSelectMode={onSelectMode} />
       </motion.div>
 
       {/* ---------------- daily challenge ---------------- */}
@@ -402,6 +409,14 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
                   transition={{ duration: 0.26, delay: Math.min(index, 5) * 0.035, ease: [0.2, 0.7, 0.3, 1] }}
                   whileTap={{ scale: 0.95, y: 4 }}
                 >
+                  {/* winter: a soft shine across the top of the card */}
+                  {winter && (
+                    <div
+                      aria-hidden
+                      style={{ position: 'absolute', left: 0, right: 0, top: 0, height: '46%', background: 'linear-gradient(rgba(255,255,255,.26), rgba(255,255,255,0))', pointerEvents: 'none' }}
+                    />
+                  )}
+
                   {sparkles && (
                     <div className={`absolute top-2 right-2 text-yellow-200 text-lg opacity-70 ks-twinkle ks-d${(index % 5) + 1}`}>
                       ✨
@@ -418,16 +433,16 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
                     </div>
                   )}
 
-                  <div className={`${COMPACT_CARDS ? 'text-4xl md:text-5xl mb-1' : 'text-5xl md:text-6xl mb-2'} text-center ks-bob-tilt ks-d${(index % 5) + 1}`}>{mode.emoji}</div>
+                  <div className={`relative ${COMPACT_CARDS ? 'text-4xl md:text-5xl mb-1' : 'text-5xl md:text-6xl mb-2'} text-center ks-bob-tilt ks-d${(index % 5) + 1}`}>{mode.emoji}</div>
 
                   <h4
-                    className={`${COMPACT_CARDS ? 'text-sm md:text-base' : 'text-lg md:text-xl'} font-black mb-1 text-center`}
+                    className={`relative ${COMPACT_CARDS ? 'text-sm md:text-base' : 'text-lg md:text-xl'} font-black mb-1 text-center`}
                     style={{ fontFamily: FONT, textShadow: '2px 2px 0 rgba(0,0,0,0.15)' }}
                   >
                     {mode.name}
                   </h4>
-                  {!COMPACT_CARDS && <p className="text-white/90 text-xs md:text-sm text-center mb-2 leading-tight">{mode.description}</p>}
-                  <div className="flex items-center justify-center gap-1 mt-auto">
+                  {!COMPACT_CARDS && <p className="relative text-white/90 text-xs md:text-sm text-center mb-2 leading-tight">{mode.description}</p>}
+                  <div className="relative flex items-center justify-center gap-1 mt-auto">
                     <span className="text-sm md:text-base">{style.stars}</span>
                     <span className="text-xs md:text-sm text-white/90 font-semibold">{style.difficulty}</span>
                   </div>
@@ -524,7 +539,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
   /* winter: own icy background + falling snow + snowy ground; otherwise the normal background */
   if (winter) {
     return (
-      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: WINTER_BG }}>
+      <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: WINTER_BREAK_BG }}>
+        {/* soft glow at the top of the sky (does not scroll, ignores taps) */}
+        <div aria-hidden style={{ position: 'absolute', left: -40, right: -40, top: -30, height: 260, filter: 'blur(28px)', opacity: 0.75, background: AURORA_BG, pointerEvents: 'none' }} />
         {body}
         <SnowFall count={18} />
         <SnowmanPal />
