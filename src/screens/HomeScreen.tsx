@@ -10,7 +10,8 @@ import { playSparkIntro } from '../utils/sparkVoice';
 import WhatsNew from '../components/WhatsNew';
 import { isWinter, SnowFall, SnowCap, Icicles, DRIFT_PAD } from '../components/WinterDecor';
 import SnowmanPal from '../components/SnowmanPal';
-import WinterBreakRow from '../components/WinterBreakRow';
+import WinterTrailCard from '../components/WinterTrailCard';
+import FreshGamesBar from '../components/FreshGamesBar';
 
 /**
  * HomeScreen — same screen, without the main-thread tax.
@@ -48,9 +49,10 @@ import WinterBreakRow from '../components/WinterBreakRow';
  *
  *  - ONE banner (welcome + streak) instead of two, so more game cards fit on the first screen.
  *    COMPACT_CARDS (near the top of this file) can switch the grid to 3 smaller cards per row.
- *  - WINTER BREAK (Dec 2026): <WinterBreakRow /> under the banner = a small Snowflake Trail card (left,
- *    winter only, 7 days of the streak) + a "Fresh games!" card (right) that changes game by itself
- *    every 4 seconds or by swipe. The list of fresh games is in components/NewGamesStrip.tsx.
+ *  - WINTER BREAK (Dec 2026): in winter the Welcome banner is <WinterTrailCard /> = "Welcome back" + the
+ *    Snowflake Trail (7 days of the streak) in ONE card. Under it, <FreshGamesBar /> is a slim bar that
+ *    shows one fresh game and changes by itself every 4 seconds or by swipe. The list of fresh games
+ *    is in components/NewGamesStrip.tsx.
  *    New sky background, a soft shine on the game cards (winter only).
  *  - <SnowmanPal /> instead of <SnowDrift />: the snowman reacts when tapped
  *    (wobble / hop, snowflakes, a short speech bubble). Only he is tappable.
@@ -231,6 +233,10 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
 
       {/* ---------------- ONE banner: welcome + streak (was two banners) ---------------- */}
       <motion.div className="mx-4 md:mx-6 mb-4 relative" {...rise(1)}>
+        {winter ? (
+          /* winter: welcome + Snowflake Trail in ONE card */
+          <WinterTrailCard name={profile.name || 'Little Star'} streak={progress.streak} playedToday={!isNewDay} />
+        ) : (
         <div
           className={`bg-gradient-to-r ${streakInfo.color} rounded-3xl text-white border-4 border-white relative overflow-hidden`}
           /* static shadow — the animated box-shadow loop repainted this every frame */
@@ -274,19 +280,24 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
             </p>
           </div>
         </div>
+        )}
 
         {/* winter: icicles hang from the top edge of the banner */}
         {winter && <Icicles seed={2} inset={16} />}
 
         {/* Spark sits on top of the banner, so he is never clipped */}
-        <div className="absolute right-3 md:right-5 bottom-1 z-20">
+        <div
+          className={winter ? 'absolute right-3 md:right-5 z-20' : 'absolute right-3 md:right-5 bottom-1 z-20'}
+          /* winter: the card is taller, so Spark stands on its top-right corner */
+          style={winter ? { top: -16 } : undefined}
+        >
           <SparkTapButton className="w-[68px] md:w-24" />
         </div>
       </motion.div>
 
-      {/* ---------------- NEW: Snowflake Trail (winter) + swapping Fresh games card ---------------- */}
+      {/* ---------------- NEW: slim Fresh games bar (changes game by itself, or swipe) ---------------- */}
       <motion.div {...rise(2)}>
-        <WinterBreakRow winter={winter} streak={progress.streak} playedToday={!isNewDay} onSelectMode={onSelectMode} />
+        <FreshGamesBar onSelectMode={onSelectMode} />
       </motion.div>
 
       {/* ---------------- daily challenge ---------------- */}
