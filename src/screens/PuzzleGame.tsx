@@ -21,6 +21,7 @@ import { buzz, speak, stopSpeaking, POP } from '../utils/kidJuice';
 import { playClick, playCorrect, playWrong, playComplete } from '../utils/sounds';
 import SparkResult from '../components/SparkResult';
 import { jigsawGridFor, patternsForLevel } from '../utils/difficulty';
+import PictureSudoku from './PictureSudoku';
 
 /**
  * PuzzleGame — rebuilt, with a real jigsaw added.
@@ -46,7 +47,7 @@ interface PuzzleGameProps {
   onComplete: (stars: number) => void;
 }
 
-type Which = 'jigsaw' | 'shadow' | 'pattern' | 'size' | null;
+type Which = 'jigsaw' | 'shadow' | 'pattern' | 'size' | 'sudoku';
 
 const shuffle = <T,>(a: T[]): T[] => {
   const c = [...a];
@@ -862,6 +863,7 @@ const SizeSort: React.FC<{ onWin: (s: number) => void; onExit: () => void }> = (
 /* ================================================================== */
 
 const GAMES: { id: Exclude<Which, null>; icon: string; title: string; sub: string; diff: number; grad: string; shadow: string }[] = [
+  { id: 'sudoku', icon: '🎲', title: 'Picture Sudoku', sub: 'Every picture once!', diff: 3, grad: 'from-emerald-400 to-teal-500', shadow: '#0F766E' },
   { id: 'jigsaw', icon: '🧩', title: 'Jigsaw', sub: 'Build the picture!', diff: 2, grad: 'from-purple-500 to-indigo-500', shadow: '#4C1D95' },
   { id: 'shadow', icon: '🌑', title: 'Shadow Match', sub: 'Find each shadow!', diff: 1, grad: 'from-blue-400 to-cyan-500', shadow: '#0369A1' },
   { id: 'pattern', icon: '🌈', title: 'Pattern Fun', sub: 'What comes next?', diff: 2, grad: 'from-pink-500 to-rose-500', shadow: '#9D174D' },
@@ -936,6 +938,7 @@ const PuzzleGame: React.FC<PuzzleGameProps> = ({ progress, onBack, onComplete, p
         {which === 'shadow' && <ShadowMatch onWin={onComplete} onExit={exit} />}
         {which === 'pattern' && <Patterns level={profile?.difficulty} onWin={onComplete} onExit={exit} />}
         {which === 'size' && <SizeSort onWin={onComplete} onExit={exit} />}
+        {which === 'sudoku' && <PictureSudoku level={profile?.difficulty} onWin={onComplete} onExit={exit} />}
       </div>
     </GameBackground>
   );
