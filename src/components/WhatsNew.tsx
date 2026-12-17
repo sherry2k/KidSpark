@@ -14,12 +14,13 @@ import { isWinter, SnowCap } from './WinterDecor';
  *
  * Uses inline styles only, so the phone reset in index.css cannot change the layout.
  */
-export const WHATS_NEW_ID = 'winter-2026';
+export const WHATS_NEW_ID = 'winter-break-2026';
 
 const WHATS_NEW_ITEMS: { icon: string; title: string; text: string; color: string }[] = [
-  { icon: '❄️', title: 'Winter is here!', text: 'Snow, icicles and a cosy snowman.', color: 'linear-gradient(135deg,#60A5FA,#22D3EE)' },
-  { icon: '🌟', title: 'Spark talks!', text: 'Tap Spark on the Home screen. He cheers for you too!', color: 'linear-gradient(135deg,#FBBF24,#F97316)' },
-  { icon: '🎨', title: 'New winter pictures', text: 'Colour a penguin, an igloo, a polar bear and more!', color: 'linear-gradient(135deg,#A78BFA,#EC4899)' },
+  { icon: '❄️', title: 'Snowflake Trail', text: 'Play every day to collect all 7 snowflakes and open the gift!', color: 'linear-gradient(135deg,#60A5FA,#22D3EE)' },
+  { icon: '🎲', title: 'Picture Sudoku', text: 'A new puzzle: put every picture once in each row and column.', color: 'linear-gradient(135deg,#A78BFA,#EC4899)' },
+  { icon: '📝', title: 'New word games', text: 'Build sentences, trace letters and build longer words!', color: 'linear-gradient(135deg,#FBBF24,#F97316)' },
+  { icon: '🕐', title: 'Half past and quarter past', text: 'Learn to tell more times on the clock in Math.', color: 'linear-gradient(135deg,#34D399,#14B8A6)' },
 ];
 
 const STORAGE_KEY = 'kidspark_whatsnew_seen';
@@ -109,7 +110,7 @@ const WhatsNew: React.FC<WhatsNewProps> = ({ existingUser, onClose }) => {
               What&apos;s new! ✨
             </h2>
             <p style={{ margin: 0, marginTop: 6, fontSize: 14, fontWeight: 600, color: '#6B5B95' }}>
-              Spark has some surprises for you!
+              Spark has new games for your winter break!
             </p>
           </div>
 
