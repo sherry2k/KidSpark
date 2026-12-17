@@ -12,6 +12,7 @@ import SparkResult from '../components/SparkResult';
 import MissingLetter from './MissingLetter';
 import TraceLetter from './TraceLetter';
 import SentenceBuilder from './SentenceBuilder';
+import { longWordsFor } from '../data/longWords';
 
 /**
  * Words — a small hub with four games:
@@ -40,7 +41,12 @@ interface WordBuilderProps {
 
 const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, profile }) => {
   const { wordBuilderWords: allWords } = useContent();
-  const wordBuilderWords = wordsForLevel(allWords, profile?.difficulty);
+  /* the app's own words for this age, plus longer words (4 letters for medium, 4-5 letters for hard) */
+  const wordBuilderWords = (() => {
+    const base = wordsForLevel(allWords, profile?.difficulty);
+    const have = new Set(base.map((w) => w.word));
+    return [...base, ...longWordsFor(profile?.difficulty).filter((w) => !have.has(w.word))];
+  })();
   const totalWords = 8;
   const [words, setWords] = useState(() => {
     const shuffled = [...wordBuilderWords].sort(() => Math.random() - 0.5);
@@ -275,7 +281,7 @@ const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, p
                 </motion.div>
 
                 {/* Word Slots */}
-                <div className="flex justify-center gap-2 md:gap-3 mb-6 flex-wrap">
+                <div className="flex justify-center gap-2 md:gap-3 mb-6" style={{ flexWrap: currentWord.word.length >= 5 ? 'nowrap' : 'wrap' }}>
                   {currentWord.word.split('').map((_letter, i) => {
                     const filled = i < selectedLetters.length;
                     const displayLetter = filled ? availableLetters[selectedLetters[i]] : '';
@@ -296,8 +302,10 @@ const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, p
                         }`}
                         style={{
                           fontFamily: "'Bubblegum One', cursive",
-                          width: '65px',
-                          height: '75px',
+                          /* longer words get slightly smaller boxes so they stay on ONE row */
+                          width: currentWord.word.length >= 5 ? '54px' : '65px',
+                          height: currentWord.word.length >= 5 ? '66px' : '75px',
+                          fontSize: currentWord.word.length >= 5 ? 30 : undefined,
                           boxShadow: filled
                             ? '0 6px 0 #1E40AF, 0 8px 15px rgba(0,0,0,0.15)'
                             : 'inset 0 2px 4px rgba(0,0,0,0.05)',
@@ -332,7 +340,7 @@ const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, p
                 </p>
 
                 {/* Available Letters */}
-                <div className="flex justify-center gap-2 md:gap-3 flex-wrap">
+                <div className="flex justify-center gap-2 md:gap-3" style={{ flexWrap: currentWord.word.length >= 5 ? 'nowrap' : 'wrap' }}>
                   {availableLetters.map((letter, i) => {
                     const isUsed = selectedLetters.includes(i);
 
@@ -348,8 +356,9 @@ const BuildGame: React.FC<WordBuilderProps> = ({ progress, onBack, onComplete, p
                         }`}
                         style={{
                           fontFamily: "'Bubblegum One', cursive",
-                          width: '65px',
-                          height: '70px',
+                          width: currentWord.word.length >= 5 ? '54px' : '65px',
+                          height: currentWord.word.length >= 5 ? '62px' : '70px',
+                          fontSize: currentWord.word.length >= 5 ? 28 : undefined,
                           boxShadow: isUsed
                             ? 'none'
                             : '0 6px 0 #C2410C, 0 8px 15px rgba(0,0,0,0.15)',
