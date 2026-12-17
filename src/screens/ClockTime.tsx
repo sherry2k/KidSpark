@@ -11,11 +11,14 @@ import { playClick, playCorrect, playWrong, playComplete } from '../utils/sounds
 /**
  * ClockTime — "What time is it?"
  *
- * Level 1 is o'clock only: the child reads the SHORT hand (the hour) and picks
- * the matching time. The long hand always points at 12, so there is exactly one
- * thing to learn. Half past / quarter past can be added later as extra levels
- * by letting `makeQuestion` return a `minute` as well (the Clock already draws
- * any hour + minute).
+ * Four levels (the child can switch with the chips at the top):
+ *   O'clock       the long hand points at 12, so there is only the SHORT hand (the hour) to read.
+ *   Half past     the long hand points at 6, the short hand sits halfway between two numbers.
+ *   Quarter past  the long hand points at 3.
+ *   Mixed         all of the above.
+ *
+ * Younger children start on O'clock; the "hard" age level starts on Half past.
+ * After a good round the result screen offers the next level.
  *
  * Props match the other Math games (MissingNumbers, SkipCounting, NumberBonds).
  *
@@ -36,13 +39,36 @@ const TOTAL = 8;
 const NUM = "'Fredoka', ui-rounded, system-ui, sans-serif";
 const NAVY = '#1E2A4A';
 
+/* the "NEW" tag on the Half past / Quarter past chips disappears by itself after this day */
+const NEW_LEVELS_UNTIL = '2027-01-17';
+const LEVELS_ARE_NEW = Date.now() < Date.parse(NEW_LEVELS_UNTIL);
+
 /* ------------------------------------------------------------------ */
-/* Questions                                                           */
+/* Levels and questions                                                */
 /* ------------------------------------------------------------------ */
 
-interface ClockQ {
+type Level = 'oclock' | 'half' | 'quarter' | 'mixed';
+type Minute = 0 | 15 | 30;
+
+const LEVELS: { id: Level; label: string; isNew: boolean }[] = [
+  { id: 'oclock', label: "O'clock", isNew: false },
+  { id: 'half', label: 'Half past', isNew: true },
+  { id: 'quarter', label: 'Quarter past', isNew: true },
+  { id: 'mixed', label: 'Mixed', isNew: false },
+];
+
+const NEXT_LEVEL: Partial<Record<Level, Level>> = { oclock: 'half', half: 'quarter', quarter: 'mixed' };
+
+const startLevel = (band: Band): Level => (band === 'hard' ? 'half' : 'oclock');
+
+interface TimeVal {
   hour: number; // 1..12
-  options: number[]; // four different hours, one of them is `hour`
+  minute: Minute;
+}
+
+interface ClockQ {
+  time: TimeVal;
+  options: TimeVal[]; // four different times, one of them is `time`
 }
 
 const rand = (n: number) => Math.floor(Math.random() * n);
@@ -56,34 +82,84 @@ const shuffle = <T,>(arr: T[]): T[] => {
   return a;
 };
 
+const keyOf = (t: TimeVal) => `${t.hour}:${t.minute}`;
+
 /** Younger children start with the easy hours; everyone else gets all 12. */
 const poolFor = (band: Band): number[] =>
   band === 'easy' ? [12, 1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
-const makeQuestion = (band: Band, prev: number | null): ClockQ => {
-  const pool = poolFor(band);
-  let hour = pool[rand(pool.length)];
-  while (hour === prev) hour = pool[rand(pool.length)];
-
-  const set = new Set<number>([hour]);
-  // one "close" wrong answer (an hour either side) — the classic mix-up
-  const near = Math.random() < 0.5 ? (hour % 12) + 1 : ((hour + 10) % 12) + 1;
-  if (pool.includes(near)) set.add(near);
-  while (set.size < 4) set.add(pool[rand(pool.length)]);
-
-  return { hour, options: shuffle([...set]) };
+const minuteFor = (level: Level): Minute => {
+  if (level === 'half') return 30;
+  if (level === 'quarter') return 15;
+  if (level === 'mixed') return ([0, 15, 30] as Minute[])[rand(3)];
+  return 0;
 };
 
-const say = (h: number) => `${h} o'clock`;
+const makeQuestion = (level: Level, band: Band, prev: TimeVal | null): ClockQ => {
+  const pool = poolFor(band);
+  const minute = minuteFor(level);
+  let hour = pool[rand(pool.length)];
+  // never the same time twice in a row
+  while (prev && hour === prev.hour && minute === prev.minute) {
+    hour = pool[rand(pool.length)];
+  }
+  const time: TimeVal = { hour, minute };
+
+  const opts = new Map<string, TimeVal>([[keyOf(time), time]]);
+  const add = (t: TimeVal) => {
+    if (pool.includes(t.hour)) opts.set(keyOf(t), t);
+  };
+
+  // the classic mix-ups: the next/previous hour, and reading only the short hand
+  const near = Math.random() < 0.5 ? (hour % 12) + 1 : ((hour + 10) % 12) + 1;
+  add({ hour: near, minute });
+  if (minute !== 0) {
+    add({ hour, minute: 0 });
+    if (level === 'quarter' || level === 'mixed') add({ hour, minute: minute === 15 ? 30 : 15 });
+  }
+
+  while (opts.size < 4) {
+    const h = pool[rand(pool.length)];
+    const m: Minute = level === 'mixed' ? ([0, 15, 30] as Minute[])[rand(3)] : minute;
+    opts.set(keyOf({ hour: h, minute: m }), { hour: h, minute: m });
+  }
+  // the right answer + three others (the classic mix-ups come first), in a random order
+  const others = [...opts.values()].filter((t) => keyOf(t) !== keyOf(time));
+  return { time, options: shuffle([time, ...others.slice(0, 3)]) };
+};
+
+const say = (t: TimeVal) =>
+  t.minute === 0 ? `${t.hour} o'clock` : t.minute === 30 ? `half past ${t.hour}` : `quarter past ${t.hour}`;
+
+const digital = (t: TimeVal) => `${t.hour}:${t.minute === 0 ? '00' : t.minute}`;
+
+/** where the two hands point (degrees from 12 o'clock) */
+const hourTarget = (t: TimeVal) => ((t.hour % 12) * 30 + t.minute * 0.5) % 360;
+const minuteTarget = (t: TimeVal) => t.minute * 6;
+
+const hintFor = (t: TimeVal) =>
+  t.minute === 0
+    ? 'Look at the short hand. Which number does it point to?'
+    : t.minute === 30
+      ? 'The long hand points to 6, so it is half past. Which number did the short hand just pass?'
+      : 'The long hand points to 3, so it is quarter past. Which number did the short hand just pass?';
+
+const wrongText = (t: TimeVal) =>
+  t.minute === 0
+    ? `It is ${say(t)}. The short hand points to ${t.hour}.`
+    : t.minute === 30
+      ? `It is ${say(t)}. The long hand points to 6, and the short hand just passed ${t.hour}.`
+      : `It is ${say(t)}. The long hand points to 3, and the short hand just passed ${t.hour}.`;
 
 /* ------------------------------------------------------------------ */
 /* The clock face                                                      */
 /* ------------------------------------------------------------------ */
 
-const Clock: React.FC<{ hourAngle: number; minuteAngle: number; glow: boolean }> = ({
+const Clock: React.FC<{ hourAngle: number; minuteAngle: number; glowHour: boolean; glowMinute: boolean }> = ({
   hourAngle,
   minuteAngle,
-  glow,
+  glowHour,
+  glowMinute,
 }) => {
   const ease = 'transform .9s cubic-bezier(.34,1.4,.5,1)';
   return (
@@ -145,18 +221,27 @@ const Clock: React.FC<{ hourAngle: number; minuteAngle: number; glow: boolean }>
         );
       })}
 
-      {/* long hand = minutes (blue) */}
-      <g style={{ transform: `rotate(${minuteAngle}deg)`, transformOrigin: '150px 150px', transition: ease }}>
-        <line x1="150" y1="162" x2="150" y2="56" stroke="#2F9BF0" strokeWidth={9} strokeLinecap="round" />
+      {/* long hand = minutes (blue) — glows when the hint is about minutes */}
+      <g
+        style={{
+          transform: `rotate(${minuteAngle}deg)`,
+          transformOrigin: '150px 150px',
+          transition: ease,
+          filter: glowMinute ? 'drop-shadow(0 0 6px #FACC15)' : 'none',
+        }}
+      >
+        <line x1="150" y1="162" x2="150" y2="56" stroke="#2F9BF0" strokeWidth={glowMinute ? 13 : 9} strokeLinecap="round">
+          {glowMinute && <animate attributeName="opacity" values="1;.55;1" dur="1s" repeatCount="indefinite" />}
+        </line>
       </g>
 
-      {/* short hand = hour (coral) — glows when the child asks for a hint */}
+      {/* short hand = hour (coral) — glows when the hint is about the hour */}
       <g
         style={{
           transform: `rotate(${hourAngle}deg)`,
           transformOrigin: '150px 150px',
           transition: ease,
-          filter: glow ? 'drop-shadow(0 0 6px #FACC15)' : 'none',
+          filter: glowHour ? 'drop-shadow(0 0 6px #FACC15)' : 'none',
         }}
       >
         <line
@@ -165,10 +250,10 @@ const Clock: React.FC<{ hourAngle: number; minuteAngle: number; glow: boolean }>
           x2="150"
           y2="96"
           stroke="#FF5A4F"
-          strokeWidth={glow ? 19 : 15}
+          strokeWidth={glowHour ? 19 : 15}
           strokeLinecap="round"
         >
-          {glow && <animate attributeName="opacity" values="1;.55;1" dur="1s" repeatCount="indefinite" />}
+          {glowHour && <animate attributeName="opacity" values="1;.55;1" dur="1s" repeatCount="indefinite" />}
         </line>
       </g>
 
@@ -183,15 +268,15 @@ const Clock: React.FC<{ hourAngle: number; minuteAngle: number; glow: boolean }>
 /* ------------------------------------------------------------------ */
 
 const AnswerCard: React.FC<{
-  hour: number;
+  time: TimeVal;
   index: number;
-  answer: number;
-  picked: number | null;
-  onPick: (h: number) => void;
-}> = ({ hour, index, answer, picked, onPick }) => {
+  answer: TimeVal;
+  picked: TimeVal | null;
+  onPick: (t: TimeVal) => void;
+}> = ({ time, index, answer, picked, onPick }) => {
   const done = picked !== null;
-  const isRight = hour === answer;
-  const isPicked = picked === hour;
+  const isRight = keyOf(time) === keyOf(answer);
+  const isPicked = picked !== null && keyOf(picked) === keyOf(time);
 
   let bg = '#fff';
   let border = '#fff';
@@ -208,9 +293,9 @@ const AnswerCard: React.FC<{
 
   return (
     <motion.button
-      onClick={() => onPick(hour)}
+      onClick={() => onPick(time)}
       disabled={done}
-      aria-label={say(hour)}
+      aria-label={say(time)}
       style={{
         position: 'relative',
         background: bg,
@@ -241,11 +326,11 @@ const AnswerCard: React.FC<{
       <span
         role="button"
         tabIndex={0}
-        aria-label={`Hear ${say(hour)}`}
+        aria-label={`Hear ${say(time)}`}
         onClick={(e) => {
           e.stopPropagation();
           playClick();
-          speak(say(hour));
+          speak(say(time));
         }}
         style={{ position: 'absolute', right: 8, top: 5, fontSize: 15, lineHeight: 1, opacity: 0.55, cursor: 'pointer' }}
       >
@@ -262,9 +347,9 @@ const AnswerCard: React.FC<{
           fontVariantNumeric: 'tabular-nums lining-nums',
         }}
       >
-        {hour}:00
+        {digital(time)}
       </span>
-      <span style={{ fontFamily: NUM, fontWeight: 600, fontSize: 15, color: '#4B5675' }}>{say(hour)}</span>
+      <span style={{ fontFamily: NUM, fontWeight: 600, fontSize: 15, color: '#4B5675' }}>{say(time)}</span>
     </motion.button>
   );
 };
@@ -274,9 +359,10 @@ const AnswerCard: React.FC<{
 /* ================================================================== */
 
 const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, onAnswer, onComplete }) => {
-  const [q, setQ] = useState<ClockQ>(() => makeQuestion(defaultBand, null));
+  const [level, setLevel] = useState<Level>(() => startLevel(defaultBand));
+  const [q, setQ] = useState<ClockQ>(() => makeQuestion(startLevel(defaultBand), defaultBand, null));
   const [qIndex, setQIndex] = useState(0);
-  const [picked, setPicked] = useState<number | null>(null);
+  const [picked, setPicked] = useState<TimeVal | null>(null);
   const [score, setScore] = useState(0);
   const scoreRef = useRef(0);
   const [streak, setStreak] = useState(0);
@@ -285,9 +371,10 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
   const [done, setDone] = useState(false);
 
   // hands only ever turn forwards, so they sweep round to the next time
-  const [hourAngle, setHourAngle] = useState(() => (q.hour % 12) * 30);
-  const [minuteAngle, setMinuteAngle] = useState(0);
-  const hourRef = useRef(q.hour);
+  const [hourAngle, setHourAngle] = useState(() => hourTarget(q.time));
+  const [minuteAngle, setMinuteAngle] = useState(() => minuteTarget(q.time));
+  const hourRef = useRef(hourTarget(q.time));
+  const minuteRef = useRef(minuteTarget(q.time));
 
   const awarded = useRef(false);
 
@@ -310,17 +397,20 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
   }, []);
 
   const showTime = (nq: ClockQ) => {
-    const turn = ((nq.hour - hourRef.current + 12) % 12) * 30;
-    hourRef.current = nq.hour;
-    setHourAngle((a) => a + turn);
-    setMinuteAngle((a) => a + 360);
+    const hTurn = (hourTarget(nq.time) - hourRef.current + 360) % 360;
+    const mTurn = ((minuteTarget(nq.time) - minuteRef.current + 360) % 360) + 360; // always a full sweep
+    hourRef.current = hourTarget(nq.time);
+    minuteRef.current = minuteTarget(nq.time);
+    setHourAngle((a) => a + hTurn);
+    setMinuteAngle((a) => a + mTurn);
     setQ(nq);
   };
 
-  const restart = () => {
+  const restart = (lv: Level = level) => {
     clearTimers();
     playClick();
     buzz('tick');
+    setLevel(lv);
     setQIndex(0);
     setScore(0);
     scoreRef.current = 0;
@@ -330,7 +420,7 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
     setHintOn(false);
     setDone(false);
     awarded.current = false;
-    showTime(makeQuestion(defaultBand, hourRef.current));
+    showTime(makeQuestion(lv, defaultBand, null));
     speak('What time is it?');
   };
 
@@ -350,15 +440,15 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
     setPicked(null);
     setHintOn(false);
     setFeedback(null);
-    showTime(makeQuestion(defaultBand, q.hour));
+    showTime(makeQuestion(level, defaultBand, q.time));
     later(() => speak('What time is it?'), 500);
   };
 
-  const resolve = (hour: number) => {
+  const resolve = (t: TimeVal) => {
     if (picked !== null) return;
-    setPicked(hour);
+    setPicked(t);
     setHintOn(false);
-    const right = hour === q.hour;
+    const right = keyOf(t) === keyOf(q.time);
     onAnswer(right);
 
     if (right) {
@@ -368,19 +458,19 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
       scoreRef.current += 1;
       const st = streak + 1;
       setStreak(st);
-      const text = st >= 3 ? `${st} in a row! 🔥 It is ${say(hour)}!` : `🎉 Yes! It is ${say(hour)}!`;
+      const text = st >= 3 ? `${st} in a row! 🔥 It is ${say(t)}!` : `🎉 Yes! It is ${say(t)}!`;
       setFeedback({ text, kind: 'good' });
-      speak(`Yes! It is ${say(hour)}!`);
+      speak(`Yes! It is ${say(t)}!`);
       later(nextQuestion, 1500);
     } else {
       playWrong();
       buzz('oops');
       setStreak(0);
-      const text = `It is ${say(q.hour)}. The short hand points to ${q.hour}.`;
+      const text = wrongText(q.time);
       setFeedback({ text, kind: 'oops' });
       speak(text);
       // longer pause on a wrong answer — this is the moment to look at the hands
-      later(nextQuestion, 3000);
+      later(nextQuestion, 3200);
     }
   };
 
@@ -389,14 +479,27 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
     playClick();
     buzz('tick');
     setHintOn(true);
-    const text = 'Look at the short hand. Which number does it point to?';
+    const text = hintFor(q.time);
     setFeedback({ text: `💡 ${text}`, kind: 'hint' });
     speak(text);
   };
 
+  const levelLabel = LEVELS.find((l) => l.id === level)?.label ?? "O'clock";
+
   /* ---------------- result ---------------- */
   if (done) {
     const stars = score >= TOTAL * 0.8 ? 3 : score >= TOTAL * 0.5 ? 2 : 1;
+    const next = NEXT_LEVEL[level];
+    const nextLabel = next ? LEVELS.find((l) => l.id === next)?.label : null;
+    const grownUps =
+      level === 'oclock'
+        ? "Children learn to tell the time one hand at a time. Here the long hand always points to 12, so they only read the short hand (the hour). Next step: half past."
+        : level === 'half'
+          ? 'Half past: the long hand points to 6 and the short hand sits halfway between two numbers. Children read the hour the short hand has just passed. Next step: quarter past.'
+          : level === 'quarter'
+            ? 'Quarter past: the long hand points to 3 and the short hand has just passed the hour. Children connect "3 on the clock" with 15 minutes.'
+            : 'Mixed times: children decide from the long hand whether it is o\'clock, half past or quarter past, then read the hour from the short hand.';
+
     return (
       <GameBackground variant="game">
         <div className="h-full flex flex-col overflow-x-hidden">
@@ -409,6 +512,7 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
               <p className="text-2xl font-bold text-gray-800" style={{ fontFamily: NUM, marginTop: 8 }}>
                 {stars === 3 ? 'Clock star!' : 'Good work!'} 🎉
               </p>
+              <p style={{ fontFamily: NUM, fontWeight: 600, fontSize: 14, color: '#6B5B95' }}>{levelLabel}</p>
 
               <div
                 className="inline-flex items-baseline gap-1 bg-white border-4 border-white rounded-2xl"
@@ -437,15 +541,27 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
                 <p className="text-[11px] font-bold text-gray-400 uppercase tracking-widest" style={{ marginBottom: 4 }}>
                   For grown-ups
                 </p>
-                <p className="text-sm text-gray-600 font-semibold">
-                  Children learn to tell the time one hand at a time. Here the long hand always points to 12, so they
-                  only read the short hand (the hour). Next steps: half past, then quarter past and quarter to.
-                </p>
+                <p className="text-sm text-gray-600 font-semibold">{grownUps}</p>
               </div>
 
-              <div className="flex gap-3 justify-center" style={{ marginTop: 20 }}>
+              <div className="flex justify-center" style={{ marginTop: 20, gap: 12, flexWrap: 'wrap' }}>
+                {next && stars >= 2 && (
+                  <motion.button
+                    onClick={() => restart(next)}
+                    className="rounded-2xl text-white font-bold border-4 border-white"
+                    style={{
+                      padding: '16px 22px',
+                      background: 'linear-gradient(135deg,#22C55E,#16A34A)',
+                      boxShadow: '0 5px 0 #15803D',
+                      fontFamily: NUM,
+                    }}
+                    whileTap={{ scale: 0.95, y: 3 }}
+                  >
+                    ➡️ Next: {nextLabel}
+                  </motion.button>
+                )}
                 <motion.button
-                  onClick={restart}
+                  onClick={() => restart()}
                   className="rounded-2xl bg-white text-gray-700 font-bold border-4 border-white"
                   style={{ padding: '16px 24px', boxShadow: '0 5px 0 rgba(0,0,0,.12)', fontFamily: NUM }}
                   whileTap={{ scale: 0.95, y: 3 }}
@@ -478,8 +594,12 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
     feedback?.kind === 'good'
       ? { background: 'linear-gradient(180deg,#4ADE80,#16A34A)', color: '#fff', borderColor: '#fff', boxShadow: '0 5px 0 #15803D' }
       : feedback?.kind === 'hint'
-      ? { background: '#FEF9C3', color: '#854D0E', borderColor: '#FDE047', boxShadow: '0 4px 0 #FACC15' }
-      : { background: '#FEF3C7', color: '#92400E', borderColor: '#FCD34D', boxShadow: '0 4px 0 #F59E0B' };
+        ? { background: '#FEF9C3', color: '#854D0E', borderColor: '#FDE047', boxShadow: '0 4px 0 #FACC15' }
+        : { background: '#FEF3C7', color: '#92400E', borderColor: '#FCD34D', boxShadow: '0 4px 0 #F59E0B' };
+
+  /* the hint lights up the hand it is talking about */
+  const glowHour = hintOn && q.time.minute === 0;
+  const glowMinute = hintOn && q.time.minute !== 0;
 
   return (
     <GameBackground variant="game">
@@ -496,8 +616,56 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
           className="flex-1 flex flex-col items-center min-h-0 overflow-y-auto"
           style={{ padding: '0 12px 12px', gap: 10 }}
         >
+          {/* level chips */}
+          <div className="flex w-full justify-center" style={{ maxWidth: 384, gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
+            {LEVELS.map((l) => {
+              const on = l.id === level;
+              return (
+                <button
+                  key={l.id}
+                  onClick={() => { if (!on) restart(l.id); }}
+                  aria-pressed={on}
+                  style={{
+                    position: 'relative',
+                    fontFamily: NUM,
+                    fontWeight: 700,
+                    fontSize: 12.5,
+                    padding: '6px 11px',
+                    borderRadius: 14,
+                    border: '3px solid #fff',
+                    color: on ? '#fff' : '#4B3F78',
+                    background: on ? 'linear-gradient(135deg,#8B5CF6,#6366F1)' : 'rgba(255,255,255,.85)',
+                    boxShadow: on ? '0 3px 0 #4C1D95' : '0 3px 0 rgba(0,0,0,.10)',
+                  }}
+                >
+                  {l.label}
+                  {l.isNew && LEVELS_ARE_NEW && (
+                    <span
+                      style={{
+                        position: 'absolute',
+                        top: -9,
+                        right: -6,
+                        fontSize: 8.5,
+                        fontWeight: 900,
+                        letterSpacing: 0.5,
+                        color: '#7C2D12',
+                        background: '#FACC15',
+                        border: '2px solid #fff',
+                        borderRadius: 999,
+                        padding: '0 5px',
+                        transform: 'rotate(8deg)',
+                      }}
+                    >
+                      NEW
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
           {/* progress + streak + level */}
-          <div className="flex items-center justify-between w-full" style={{ maxWidth: 384, marginTop: 4 }}>
+          <div className="flex items-center justify-between w-full" style={{ maxWidth: 384 }}>
             <div className="flex gap-1">
               {Array.from({ length: TOTAL }, (_, i) => (
                 <span
@@ -513,21 +681,21 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
             </div>
             <div className="flex items-center gap-2" style={{ fontFamily: NUM, fontSize: 12, fontWeight: 600, color: '#5B5675' }}>
               {streak >= 2 && <span style={{ color: '#F97316' }}>🔥 {streak}</span>}
-              <span>🕐 O'clock</span>
+              <span>🕐 {levelLabel}</span>
             </div>
           </div>
 
           {/* question card with the clock */}
           <motion.div
-            key={qIndex}
+            key={`${level}-${qIndex}`}
             className="w-full bg-white border-4 border-white flex flex-col items-center"
             style={{ maxWidth: 384, borderRadius: 28, boxShadow: '0 6px 0 rgba(0,0,0,.10)', padding: '12px 12px 14px', gap: 8 }}
             initial={{ y: -12, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={POP}
           >
-            <div style={{ width: 'min(56vw, 215px, 32vh)', aspectRatio: '1 / 1' }}>
-              <Clock hourAngle={hourAngle} minuteAngle={minuteAngle} glow={hintOn} />
+            <div style={{ width: 'min(52vw, 200px, 28vh)', aspectRatio: '1 / 1' }}>
+              <Clock hourAngle={hourAngle} minuteAngle={minuteAngle} glowHour={glowHour} glowMinute={glowMinute} />
             </div>
 
             <button
@@ -557,8 +725,8 @@ const ClockTime: React.FC<ClockTimeProps> = ({ defaultBand, progress, onBack, on
 
           {/* answers */}
           <div className="grid grid-cols-2 w-full" style={{ maxWidth: 384, gap: 12 }}>
-            {q.options.map((h, i) => (
-              <AnswerCard key={`${qIndex}-${h}`} hour={h} index={i} answer={q.hour} picked={picked} onPick={resolve} />
+            {q.options.map((t, i) => (
+              <AnswerCard key={`${level}-${qIndex}-${keyOf(t)}`} time={t} index={i} answer={q.time} picked={picked} onPick={resolve} />
             ))}
           </div>
 
