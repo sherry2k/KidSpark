@@ -12,6 +12,7 @@ import { isWinter, SnowFall, SnowCap, Icicles, DRIFT_PAD } from '../components/W
 import SnowmanPal from '../components/SnowmanPal';
 import WinterTrailCard from '../components/WinterTrailCard';
 import FreshGamesBar from '../components/FreshGamesBar';
+import { NewYearBanner, NewYearSparkles } from '../components/NewYear';
 
 /**
  * HomeScreen — same screen, without the main-thread tax.
@@ -54,6 +55,8 @@ import FreshGamesBar from '../components/FreshGamesBar';
  *    shows one fresh game and changes by itself every 4 seconds or by swipe. The list of fresh games
  *    is in components/NewGamesStrip.tsx.
  *    New sky background, a soft shine on the game cards (winter only).
+ *  - NEW YEAR (28 Dec to 5 Jan): <NewYearBanner /> under the Welcome card (countdown, then Happy New Year) and
+ *    <NewYearSparkles /> (a few drifting sparkles). Both render nothing on other days. Test: ?newyear=2026-12-29
  *  - <SnowmanPal /> instead of <SnowDrift />: the snowman reacts when tapped
  *    (wobble / hop, snowflakes, a short speech bubble). Only he is tappable.
  */
@@ -294,6 +297,9 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
           <SparkTapButton className="w-[68px] md:w-24" />
         </div>
       </motion.div>
+
+      {/* ---------------- New Year (28 Dec to 5 Jan only; renders nothing on other days) ---------------- */}
+      <NewYearBanner />
 
       {/* ---------------- NEW: slim Fresh games bar (changes game by itself, or swipe) ---------------- */}
       <motion.div {...rise(2)}>
@@ -555,6 +561,7 @@ const HomeScreen: React.FC<HomeScreenProps> = ({
         <div aria-hidden style={{ position: 'absolute', left: -40, right: -40, top: -30, height: 260, filter: 'blur(28px)', opacity: 0.75, background: AURORA_BG, pointerEvents: 'none' }} />
         {body}
         <SnowFall count={18} />
+        <NewYearSparkles />
         <SnowmanPal />
       </div>
     );
