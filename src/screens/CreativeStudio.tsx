@@ -34,6 +34,16 @@ import { playClick, playCorrect, playComplete } from '../utils/sounds';
  *
  * Positions are stored as percentages of the canvas, which is what makes
  * resize safe and removes all the display↔canvas coordinate maths.
+ *
+ * NEW (Dec 2026)
+ *
+ *  - Two drawn stickers: a fluffy CLOUD and a tuft of GRASS (first in the sticker list).
+ *    They are drawn from SVG paths (CUSTOM_STICKERS below), so they look the same on every phone
+ *    and are saved into the picture like the emoji stickers. To add another one, add an entry there
+ *    and put its id ('svg:name') in STICKERS.
+ *  - Make a sticker or shape SMALL or BIG after placing it:
+ *      * the sticker you just placed stays selected (green glow) and a small  ➖ ➕  pill appears on the canvas;
+ *      * with the Move tool, tap any sticker/shape and use the same pill, or drag the round handle on its corner.
  */
 
 interface CreativeStudioProps {
@@ -53,6 +63,7 @@ interface PlacedItem {
   y: number;
   /** size as a percentage of canvas width */
   size: number;
+  /** an emoji, or 'svg:<name>' for a drawn sticker from CUSTOM_STICKERS */
   emoji?: string;
   shape?: Shape;
   color?: string;
@@ -82,8 +93,130 @@ const SHAPES: { id: Shape; icon: string; label: string }[] = [
   { id: 'arrow', icon: '➡️', label: 'arrow' },
 ];
 
+/* ------------------------------------------------------------------ */
+/* Drawn stickers (SVG paths) — used by the picker, the canvas overlay */
+/* and the saved picture, so all three always match                    */
+/* ------------------------------------------------------------------ */
+
+const circlePath = (cx: number, cy: number, r: number) =>
+  `M${cx - r},${cy} a${r},${r} 0 1,0 ${2 * r},0 a${r},${r} 0 1,0 ${-2 * r},0Z`;
+
+/** one grass blade: base from x0 to x1 on the ground line (y = 56), tip at (tx, ty) */
+const blade = (x0: number, x1: number, tx: number, ty: number, bend: number) => {
+  const mx = (x0 + x1) / 2 + bend;
+  const my = (56 + ty) / 2;
+  return `M${x0},56 Q${mx},${my} ${tx},${ty} Q${mx + (x1 - x0) * 0.35},${my + 7} ${x1},56Z`;
+};
+
+interface CustomSticker {
+  label: string;
+  /** drawing box */
+  w: number;
+  h: number;
+  /** filled parts, drawn in order */
+  parts: { d: string; fill: string; stroke?: string; strokeWidth?: number }[];
+}
+
+const CUSTOM_STICKERS: Record<string, CustomSticker> = {
+  'svg:cloud': {
+    label: 'cloud',
+    w: 120,
+    h: 72,
+    parts: [
+      {
+        // body of the cloud: a flat base and three round puffs (the outline is drawn first, then the white on top)
+        d: [
+          'M26,42 H94 a13,13 0 0,1 0,26 H26 a13,13 0 0,1 0,-26Z',
+          circlePath(40, 42, 19),
+          circlePath(63, 31, 26),
+          circlePath(88, 42, 20),
+        ].join(' '),
+        fill: '#FFFFFF',
+        stroke: '#8EC5F5',
+        strokeWidth: 8,
+      },
+      // a soft shade along the bottom so it does not look flat
+      { d: 'M30,60 H92 a8,8 0 0,1 0,6 H30 a8,8 0 0,1 0,-6Z', fill: '#E3F1FD' },
+    ],
+  },
+  'svg:grass': {
+    label: 'grass',
+    w: 120,
+    h: 56,
+    parts: [
+      { d: blade(4, 18, 2, 24, -6), fill: '#43A047', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(16, 30, 20, 6, -4), fill: '#66BB6A', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(28, 44, 38, 20, 6), fill: '#43A047', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(40, 56, 46, 3, -2), fill: '#7CCB5C', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(52, 68, 60, 14, 6), fill: '#43A047', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(64, 80, 74, 2, -4), fill: '#66BB6A', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(76, 92, 90, 18, 8), fill: '#43A047', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(88, 104, 98, 5, 6), fill: '#7CCB5C', stroke: '#2E7D32', strokeWidth: 1.6 },
+      { d: blade(100, 116, 118, 26, 8), fill: '#43A047', stroke: '#2E7D32', strokeWidth: 1.6 },
+    ],
+  },
+};
+
+/** a part can hold several shapes (M…Z M…Z). Each is stroked, then each is filled on top, so overlaps merge into one outline. */
+const subPaths = (d: string) => d.split(/(?=M)/).map((x) => x.trim()).filter(Boolean);
+
+const isCustom = (e?: string): e is string => !!e && e.startsWith('svg:') && !!CUSTOM_STICKERS[e];
+
+/** height / width of a placed item (drawn stickers are wide, everything else is square) */
+const aspectOf = (it: PlacedItem) => {
+  if (it.type === 'sticker' && isCustom(it.emoji)) {
+    const c = CUSTOM_STICKERS[it.emoji];
+    return c.h / c.w;
+  }
+  return 1;
+};
+
+const CustomStickerSvg: React.FC<{ id: string; px: number }> = ({ id, px }) => {
+  const c = CUSTOM_STICKERS[id];
+  if (!c) return null;
+  return (
+    <svg width={px} height={(px * c.h) / c.w} viewBox={`0 0 ${c.w} ${c.h}`} style={{ display: 'block', pointerEvents: 'none', overflow: 'visible' }}>
+      {c.parts.map((p, i) => (
+        <g key={i}>
+          {p.stroke &&
+            subPaths(p.d).map((d, j) => (
+              <path key={`s${j}`} d={d} fill="none" stroke={p.stroke} strokeWidth={p.strokeWidth || 2} strokeLinejoin="round" strokeLinecap="round" />
+            ))}
+          {subPaths(p.d).map((d, j) => (
+            <path key={`f${j}`} d={d} fill={p.fill} />
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+};
+
+const drawCustomSticker = (ctx: CanvasRenderingContext2D, id: string, cx: number, cy: number, px: number) => {
+  const c = CUSTOM_STICKERS[id];
+  if (!c) return;
+  const s = px / c.w;
+  ctx.save();
+  ctx.translate(cx - px / 2, cy - (c.h * s) / 2);
+  ctx.scale(s, s);
+  c.parts.forEach((p) => {
+    const subs = subPaths(p.d).map((d) => new Path2D(d));
+    if (p.stroke) {
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.lineWidth = p.strokeWidth || 2;
+      ctx.strokeStyle = p.stroke;
+      subs.forEach((sp) => ctx.stroke(sp));
+    }
+    ctx.fillStyle = p.fill;
+    subs.forEach((sp) => ctx.fill(sp));
+  });
+  ctx.restore();
+};
+
 const STICKERS = [
-  '⭐', '❤️', '😊', '🎈', '🌈', '✨', '🌟', '💫',
+  'svg:cloud', 'svg:grass',
+  '⭐', '❤️', '😊', '🎈', '🌈', '✨',
+  '🌟', '💫',
   '🐶', '🐱', '🐰', '🦊', '🦁', '🐼', '🦄', '🐝',
   '🌸', '🌻', '🌷', '🌳', '🍀', '🍄', '☀️', '🌙',
   '🚗', '✈️', '🚀', '⚽', '🏆', '👑', '💎', '🎁',
@@ -94,6 +227,12 @@ const STICKER_SIZES = [10, 16, 24, 34];
 const SHAPE_SIZES = [14, 24, 36, 50];
 const MAX_HISTORY = 8;
 const MAX_CANVAS = 900;
+/** a placed item can be made this small / this big (percent of the canvas width) */
+const MIN_ITEM = 5;
+const MAX_ITEM = 85;
+const STEP = 1.25;
+
+const clampSize = (n: number) => Math.min(MAX_ITEM, Math.max(MIN_ITEM, n));
 
 /* ------------------------------------------------------------------ */
 /* Shape drawing — one definition, used by both the overlay and save   */
@@ -181,6 +320,8 @@ const drawShape = (
 const EMOJI_FONT =
   '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Android Emoji",sans-serif';
 
+const FONT = "'Bubblegum One', cursive";
+
 /* ------------------------------------------------------------------ */
 
 const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onComplete }) => {
@@ -189,6 +330,8 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
   const drawing = useRef(false);
   const last = useRef<{ x: number; y: number } | null>(null);
   const dragId = useRef<string | null>(null);
+  const resizeId = useRef<string | null>(null);
+  const lastResizePush = useRef(0);
 
   const [tool, setTool] = useState<Tool>('draw');
   const [color, setColor] = useState(PALETTE[0].color);
@@ -312,10 +455,9 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
 
     if (tool === 'sticker') {
       push();
-      setItems((s) => [
-        ...s,
-        { id: `s${Date.now()}`, type: 'sticker', x: p.x, y: p.y, size: stickerSize, emoji: sticker },
-      ]);
+      const id = `s${Date.now()}`;
+      setItems((s) => [...s, { id, type: 'sticker', x: p.x, y: p.y, size: stickerSize, emoji: sticker }]);
+      setSelected(id); // stays selected, so the ➖ ➕ pill can make it small or big right away
       playCorrect();
       buzz('soft');
       return;
@@ -323,14 +465,16 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
 
     if (tool === 'shape') {
       push();
-      setItems((s) => [
-        ...s,
-        { id: `h${Date.now()}`, type: 'shape', x: p.x, y: p.y, size: shapeSize, shape, color, stroke: brush * 0.6 },
-      ]);
+      const id = `h${Date.now()}`;
+      setItems((s) => [...s, { id, type: 'shape', x: p.x, y: p.y, size: shapeSize, shape, color, stroke: brush * 0.6 }]);
+      setSelected(id);
       playCorrect();
       buzz('soft');
       return;
     }
+
+    /* drawing / filling / rubbing out: nothing is selected any more */
+    setSelected(null);
 
     if (tool === 'fill') {
       push();
@@ -356,6 +500,21 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
   };
 
   const move = (e: React.PointerEvent) => {
+    /* dragging the round handle on a corner = make it bigger / smaller */
+    if (resizeId.current) {
+      const it = items.find((i) => i.id === resizeId.current);
+      const r = wrapRef.current?.getBoundingClientRect();
+      if (it && r) {
+        const cx = r.left + (it.x / 100) * r.width;
+        const cy = r.top + (it.y / 100) * r.height;
+        const d = Math.hypot(e.clientX - cx, e.clientY - cy);
+        const a = aspectOf(it);
+        const widthPx = (2 * d) / Math.hypot(1, a); // the corner sits half a diagonal from the centre
+        const size = clampSize((widthPx / r.width) * 100);
+        setItems((s) => s.map((i) => (i.id === it.id ? { ...i, size } : i)));
+      }
+      return;
+    }
     if (dragId.current) {
       const p = pct(e);
       setItems((s) => s.map((i) => (i.id === dragId.current ? { ...i, x: p.x, y: p.y } : i)));
@@ -381,6 +540,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
     drawing.current = false;
     last.current = null;
     dragId.current = null;
+    resizeId.current = null;
   };
 
   /* ---------------- items ---------------- */
@@ -390,6 +550,26 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
     push();
     setSelected(id);
     dragId.current = id;
+    buzz('tick');
+  };
+
+  const grabHandle = (e: React.PointerEvent, id: string) => {
+    e.stopPropagation();
+    push();
+    setSelected(id);
+    resizeId.current = id;
+    dragId.current = null;
+    buzz('tick');
+  };
+
+  /** ➖ / ➕ : one step smaller or bigger. Quick repeated taps share ONE undo step. */
+  const bump = (factor: number) => {
+    if (!selected) return;
+    const now = Date.now();
+    if (now - lastResizePush.current > 1500) push();
+    lastResizePush.current = now;
+    setItems((s) => s.map((i) => (i.id === selected ? { ...i, size: clampSize(i.size * factor) } : i)));
+    playClick();
     buzz('tick');
   };
 
@@ -437,7 +617,9 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
       const x = (it.x / 100) * out.width;
       const y = (it.y / 100) * out.height;
       const px = (it.size / 100) * out.width;
-      if (it.type === 'sticker' && it.emoji) {
+      if (it.type === 'sticker' && isCustom(it.emoji)) {
+        drawCustomSticker(ctx, it.emoji, x, y, px);
+      } else if (it.type === 'sticker' && it.emoji) {
         ctx.font = `${px}px ${EMOJI_FONT}`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -487,7 +669,6 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
   };
 
   /* ---------------- render ---------------- */
-  const active = TOOLS.find((t) => t.id === tool)!;
   const canUndo = past.length > 0;
 
   return (
@@ -506,7 +687,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
               onClick={undo}
               disabled={!canUndo}
               className="rounded-xl px-3 py-2 font-bold text-white disabled:opacity-35 flex items-center gap-1"
-              style={{ background: 'linear-gradient(135deg,#38BDF8,#0EA5E9)', boxShadow: '0 4px 0 #0369A1', fontFamily: "'Bubblegum One', cursive" }}
+              style={{ background: 'linear-gradient(135deg,#38BDF8,#0EA5E9)', boxShadow: '0 4px 0 #0369A1', fontFamily: FONT }}
               whileTap={{ scale: 0.93, y: 2 }}
             >
               <span className="text-lg">↩️</span>
@@ -518,7 +699,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                 <motion.button
                   onClick={deleteSelected}
                   className="rounded-xl px-3 py-2 font-bold text-white flex items-center gap-1"
-                  style={{ background: 'linear-gradient(135deg,#F87171,#DC2626)', boxShadow: '0 4px 0 #991B1B', fontFamily: "'Bubblegum One', cursive" }}
+                  style={{ background: 'linear-gradient(135deg,#F87171,#DC2626)', boxShadow: '0 4px 0 #991B1B', fontFamily: FONT }}
                   initial={{ scale: 0, width: 0 }}
                   animate={{ scale: 1, width: 'auto' }}
                   exit={{ scale: 0, width: 0 }}
@@ -535,7 +716,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
             <motion.button
               onClick={save}
               className="rounded-xl px-3 py-2 font-bold text-white flex items-center gap-1"
-              style={{ background: 'linear-gradient(135deg,#22C55E,#0E9F6E)', boxShadow: '0 4px 0 #047857', fontFamily: "'Bubblegum One', cursive" }}
+              style={{ background: 'linear-gradient(135deg,#22C55E,#0E9F6E)', boxShadow: '0 4px 0 #047857', fontFamily: FONT }}
               whileTap={{ scale: 0.93, y: 2 }}
             >
               <span className="text-lg">💾</span>
@@ -545,7 +726,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
             <motion.button
               onClick={download}
               className="rounded-xl px-3 py-2 font-bold text-white flex items-center gap-1"
-              style={{ background: 'linear-gradient(135deg,#FB923C,#EA580C)', boxShadow: '0 4px 0 #C2410C', fontFamily: "'Bubblegum One', cursive" }}
+              style={{ background: 'linear-gradient(135deg,#FB923C,#EA580C)', boxShadow: '0 4px 0 #C2410C', fontFamily: FONT }}
               whileTap={{ scale: 0.93, y: 2 }}
             >
               <span className="text-lg">📥</span>
@@ -565,7 +746,8 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                     playClick();
                     buzz('tick');
                     setTool(t.id);
-                    if (t.id !== 'move') setSelected(null);
+                    /* keep the just-placed sticker selected when going to Stickers / Shapes / Move; clear it for the drawing tools */
+                    if (t.id !== 'move' && t.id !== 'sticker' && t.id !== 'shape') setSelected(null);
                     speak(t.label);
                   }}
                   className="rounded-2xl py-1.5 flex flex-col items-center border-4 border-white"
@@ -577,7 +759,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                   whileTap={{ scale: 0.92, y: 2 }}
                 >
                   <ItemIcon icon={t.icon} size={20} label={t.label} />
-                  <span className="text-[9px] font-bold mt-0.5 leading-none" style={{ fontFamily: "'Bubblegum One', cursive" }}>
+                  <span className="text-[9px] font-bold mt-0.5 leading-none" style={{ fontFamily: FONT }}>
                     {t.label}
                   </span>
                 </motion.button>
@@ -622,13 +804,96 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                 }}
                 onPointerDown={(e) => grabItem(e, it.id)}
               >
-                {it.type === 'sticker' && it.emoji && <ItemIcon icon={it.emoji} size={px} />}
+                {it.type === 'sticker' && isCustom(it.emoji) && <CustomStickerSvg id={it.emoji} px={px} />}
+                {it.type === 'sticker' && it.emoji && !isCustom(it.emoji) && <ItemIcon icon={it.emoji} size={px} />}
                 {it.type === 'shape' && it.shape && (
                   <ShapeSvg shape={it.shape} px={px} color={it.color || '#000'} stroke={it.stroke || 4} />
+                )}
+
+                {/* round handle on the corner: drag it to make the sticker bigger or smaller (Move tool) */}
+                {isSel && tool === 'move' && (
+                  <div
+                    onPointerDown={(e) => grabHandle(e, it.id)}
+                    aria-label="drag to make it bigger or smaller"
+                    style={{
+                      position: 'absolute',
+                      right: -16,
+                      bottom: -16,
+                      width: 32,
+                      height: 32,
+                      borderRadius: '50%',
+                      background: 'linear-gradient(135deg,#22C55E,#0E9F6E)',
+                      border: '3px solid #fff',
+                      boxShadow: '0 2px 6px rgba(0,0,0,.35)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#fff',
+                      fontSize: 16,
+                      fontWeight: 900,
+                      lineHeight: 1,
+                      cursor: 'nwse-resize',
+                      touchAction: 'none',
+                      pointerEvents: 'auto',
+                    }}
+                  >
+                    ⤡
+                  </div>
                 )}
               </div>
             );
           })}
+
+          {/* ➖ ➕ pill: small or big, for the selected sticker / shape */}
+          <div style={{ position: 'absolute', top: 8, left: 0, right: 0, zIndex: 40, display: 'flex', justifyContent: 'center', pointerEvents: 'none' }}>
+            <AnimatePresence>
+              {selected && (
+                <motion.div
+                  key="sizepill"
+                  initial={{ opacity: 0, y: -10, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.18 }}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  style={{
+                    pointerEvents: 'auto',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    background: 'rgba(255,255,255,.97)',
+                    border: '3px solid #fff',
+                    borderRadius: 22,
+                    padding: '4px 6px',
+                    boxShadow: '0 4px 0 rgba(0,0,0,.14), 0 6px 14px rgba(0,0,0,.18)',
+                  }}
+                >
+                  <button
+                    onClick={() => bump(1 / STEP)}
+                    aria-label="smaller"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4, border: 'none', borderRadius: 16, padding: '6px 12px',
+                      background: 'linear-gradient(135deg,#60A5FA,#2563EB)', color: '#fff', fontFamily: FONT, fontSize: 15, fontWeight: 700,
+                      boxShadow: '0 3px 0 #1E40AF', cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ fontSize: 20, lineHeight: 1 }}>➖</span> Small
+                  </button>
+                  <span style={{ fontSize: 18, lineHeight: 1 }} aria-hidden>↔️</span>
+                  <button
+                    onClick={() => bump(STEP)}
+                    aria-label="bigger"
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 4, border: 'none', borderRadius: 16, padding: '6px 12px',
+                      background: 'linear-gradient(135deg,#FBBF24,#F97316)', color: '#fff', fontFamily: FONT, fontSize: 15, fontWeight: 700,
+                      boxShadow: '0 3px 0 #B45309', cursor: 'pointer',
+                    }}
+                  >
+                    <span style={{ fontSize: 20, lineHeight: 1 }}>➕</span> Big
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
 
           {tool === 'move' && items.length === 0 && (
             <p className="absolute bottom-3 left-0 right-0 text-center text-gray-400 text-xs font-bold">
@@ -652,8 +917,9 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                         sticker === s ? 'border-orange-400 bg-orange-50' : 'border-white bg-gray-50'
                       }`}
                       whileTap={{ scale: 0.88 }}
+                      aria-label={isCustom(s) ? CUSTOM_STICKERS[s].label : undefined}
                     >
-                      <ItemIcon icon={s} size={22} />
+                      {isCustom(s) ? <CustomStickerSvg id={s} px={26} /> : <ItemIcon icon={s} size={22} />}
                     </motion.button>
                   ))}
                 </div>
@@ -737,7 +1003,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
             <button
               onClick={() => { playClick(); setConfirmClear(true); }}
               className="w-full rounded-xl py-1 mt-1.5 text-xs font-bold text-red-500 bg-red-50 border-2 border-red-200"
-              style={{ fontFamily: "'Bubblegum One', cursive" }}
+              style={{ fontFamily: FONT }}
             >
               🗑️ Start again
             </button>
@@ -747,9 +1013,9 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
             {tool === 'fill' && '👆 Tap an area to fill just that bit'}
             {tool === 'draw' && '👆 Drag to draw'}
             {tool === 'eraser' && '👆 Drag to rub out'}
-            {tool === 'sticker' && '👆 Tap the picture to stick it on'}
-            {tool === 'shape' && '👆 Tap the picture to add the shape'}
-            {tool === 'move' && '👆 Drag a sticker or shape to move it'}
+            {tool === 'sticker' && '👆 Tap the picture to stick it on, then tap ➖ Small or ➕ Big'}
+            {tool === 'shape' && '👆 Tap the picture to add the shape, then tap ➖ Small or ➕ Big'}
+            {tool === 'move' && '👆 Drag to move · drag the green ⤡ corner to resize'}
           </p>
         </div>
 
@@ -762,7 +1028,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
               animate={{ y: 0, opacity: 1, scale: 1 }}
               exit={{ y: 16, opacity: 0 }}
               transition={POP}
-              style={{ fontFamily: "'Bubblegum One', cursive" }}
+              style={{ fontFamily: FONT }}
             >
               {toast}
             </motion.div>
@@ -787,7 +1053,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                 onClick={(e) => e.stopPropagation()}
               >
                 <p className="text-5xl mb-2">🗑️</p>
-                <p className="font-bold text-gray-800 text-lg" style={{ fontFamily: "'Bubblegum One', cursive" }}>
+                <p className="font-bold text-gray-800 text-lg" style={{ fontFamily: FONT }}>
                   Start this picture again?
                 </p>
                 <p className="text-sm text-gray-500 mt-1">Everything on the page will go.</p>
@@ -795,14 +1061,14 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
                   <button
                     onClick={() => { playClick(); setConfirmClear(false); }}
                     className="flex-1 rounded-2xl py-3 bg-gray-100 text-gray-700 font-bold border-4 border-white"
-                    style={{ boxShadow: '0 4px 0 rgba(0,0,0,.12)', fontFamily: "'Bubblegum One', cursive" }}
+                    style={{ boxShadow: '0 4px 0 rgba(0,0,0,.12)', fontFamily: FONT }}
                   >
                     Keep it
                   </button>
                   <button
                     onClick={clearAll}
                     className="flex-1 rounded-2xl py-3 text-white font-bold border-4 border-white"
-                    style={{ background: 'linear-gradient(135deg,#F87171,#DC2626)', boxShadow: '0 4px 0 #991B1B', fontFamily: "'Bubblegum One', cursive" }}
+                    style={{ background: 'linear-gradient(135deg,#F87171,#DC2626)', boxShadow: '0 4px 0 #991B1B', fontFamily: FONT }}
                   >
                     Start again
                   </button>
@@ -816,7 +1082,7 @@ const CreativeStudio: React.FC<CreativeStudioProps> = ({ progress, onBack, onCom
   );
 };
 
-/* small shared size picker */
+/* small shared size picker (the size of the NEXT sticker / shape) */
 const SizeRow: React.FC<{
   values: number[];
   value: number;
@@ -836,7 +1102,11 @@ const SizeRow: React.FC<{
         aria-label={`size ${v}`}
       >
         {preview ? (
-          <ItemIcon icon={preview} size={Math.min(v, 26)} />
+          isCustom(preview) ? (
+            <CustomStickerSvg id={preview} px={Math.min(v * 1.4, 36)} />
+          ) : (
+            <ItemIcon icon={preview} size={Math.min(v, 26)} />
+          )
         ) : (
           <span
             className="rounded-full block bg-gray-500"
